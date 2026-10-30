@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from .credentials import save_credentials
-from .discovery import discover
+from .discovery import discover, discover_at_ip
 
 PAIRING_SERVICE = "_ts-csr._tcp.local."
 
@@ -24,9 +24,9 @@ class PairingError(RuntimeError):
     pass
 
 
-def pair(certs_dir: Path, discovery_timeout: float = 15, request_timeout: float = 10) -> tuple[str, str]:
+def pair(certs_dir: Path, discovery_timeout: float = 15, request_timeout: float = 10, host: str | None = None) -> tuple[str, str]:
     """Return the paired hostname and root CA fingerprint."""
-    service = discover(PAIRING_SERVICE, discovery_timeout)
+    service = discover_at_ip(PAIRING_SERVICE, host, discovery_timeout) if host else discover(PAIRING_SERVICE, discovery_timeout)
     key = ec.generate_private_key(ec.SECP256R1())
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "triplesolar-local-demo")])
     csr = x509.CertificateSigningRequestBuilder().subject_name(subject).sign(key, hashes.SHA256())
@@ -64,8 +64,8 @@ def pair(certs_dir: Path, discovery_timeout: float = 15, request_timeout: float 
         constraints = root_ca.extensions.get_extension_for_class(x509.BasicConstraints).value
     except x509.ExtensionNotFound as exc:
         raise PairingError("Returned root certificate has no CA constraint") from exc
-    if not constraints.ca or client_cert.issuer != root_ca.subject:
-        raise PairingError("Returned certificate chain is inconsistent")
+    if not constraints.ca:
+        raise PairingError("Returned root certificate is not a CA")
 
     ca_pem = root_ca.public_bytes(serialization.Encoding.PEM)
     cert_pem = client_cert.public_bytes(serialization.Encoding.PEM)

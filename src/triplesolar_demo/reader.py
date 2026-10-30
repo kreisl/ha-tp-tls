@@ -9,7 +9,7 @@ from cryptography import x509
 from pymodbus.client import ModbusTlsClient
 
 from .credentials import CLIENT_CERT, CLIENT_KEY, ROOT_CA, require_credentials
-from .discovery import discover
+from .discovery import discover, discover_at_ip
 
 MODBUS_SERVICE = "_mbap-s._tcp.local."
 
@@ -59,9 +59,10 @@ def _verify_identity(sock: ssl.SSLSocket, expected_hostname: str) -> None:
         raise ReadError(f"TLS peer identity does not match paired host {expected_hostname}")
 
 
-def read_once(certs_dir: Path, discovery_timeout: float = 10) -> dict[str, dict[str, object]]:
+def read_once(certs_dir: Path, discovery_timeout: float = 10, host: str | None = None) -> dict[str, dict[str, object]]:
     hostname = require_credentials(certs_dir)
-    service = discover(MODBUS_SERVICE, discovery_timeout, expected_hostname=hostname)
+    service = (discover_at_ip(MODBUS_SERVICE, host, discovery_timeout, expected_hostname=hostname)
+               if host else discover(MODBUS_SERVICE, discovery_timeout, expected_hostname=hostname))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations(cafile=str(certs_dir / ROOT_CA))
     # The synchronous PyModbus TLS client does not pass server_hostname to ssl.wrap_socket.

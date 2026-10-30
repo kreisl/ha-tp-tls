@@ -32,6 +32,13 @@ uv run triplesolar-demo read
 
 The output is JSON with operating state, hot water tank and heating supply temperatures, compressor frequency, electrical power, and thermal power. Thermal power can be negative while cooling. An optional register that is unavailable appears with a `null` value and an error label. These values are from the first heat pump module; a Duo setup needs additional module registers.
 
+If multicast discovery fails but you know the heat pump's IPv4 address, use `--host` before the command. This queries only that device for its advertised pairing or Modbus TLS service and port:
+
+```powershell
+uv run triplesolar-demo --host HEAT_PUMP_IP pair
+uv run triplesolar-demo --host HEAT_PUMP_IP read
+```
+
 To use a different private credential location, put `--certs PATH` before the command. For example:
 
 ```powershell

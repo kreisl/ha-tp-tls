@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from threading import Event
+import ipaddress
+import socket
+import struct
 
 from zeroconf import ServiceBrowser, ServiceListener, Zeroconf
 
@@ -57,3 +60,85 @@ def discover(service_type: str, timeout: float, expected_hostname: str | None = 
     finally:
         browser.cancel()
         zc.close()
+
+
+def _read_dns_name(packet: bytes, offset: int) -> tuple[str, int]:
+    labels = []
+    next_offset = None
+    for _ in range(32):
+        if offset >= len(packet):
+            raise DiscoveryError("Truncated mDNS response")
+        size = packet[offset]
+        if size & 0xC0 == 0xC0:
+            if offset + 1 >= len(packet):
+                raise DiscoveryError("Truncated mDNS name pointer")
+            pointer = ((size & 0x3F) << 8) | packet[offset + 1]
+            if pointer >= offset:
+                raise DiscoveryError("Invalid mDNS name pointer")
+            if next_offset is None:
+                next_offset = offset + 2
+            offset = pointer
+            continue
+        if size & 0xC0:
+            raise DiscoveryError("Invalid mDNS label")
+        offset += 1
+        if size == 0:
+            return ".".join(labels), next_offset if next_offset is not None else offset
+        if offset + size > len(packet):
+            raise DiscoveryError("Truncated mDNS label")
+        labels.append(packet[offset:offset + size].decode("ascii"))
+        offset += size
+    raise DiscoveryError("mDNS name contains too many labels")
+
+
+def _srv_from_response(packet: bytes, service_type: str, address: str) -> Service:
+    if len(packet) < 12:
+        raise DiscoveryError("Truncated mDNS response")
+    _, flags, questions, answers, authorities, additional = struct.unpack_from("!HHHHHH", packet)
+    if not flags & 0x8000:
+        raise DiscoveryError("Received an mDNS query instead of a response")
+    offset = 12
+    for _ in range(questions):
+        _, offset = _read_dns_name(packet, offset)
+        offset += 4
+    for _ in range(answers + authorities + additional):
+        name, offset = _read_dns_name(packet, offset)
+        if offset + 10 > len(packet):
+            raise DiscoveryError("Truncated mDNS record")
+        record_type, _, _, length = struct.unpack_from("!HHIH", packet, offset)
+        offset += 10
+        end = offset + length
+        if end > len(packet):
+            raise DiscoveryError("Truncated mDNS record data")
+        if record_type == 33 and name.lower().endswith("." + service_type.rstrip(".").lower()):
+            if length < 7:
+                raise DiscoveryError("Truncated mDNS SRV record")
+            port = struct.unpack_from("!H", packet, offset + 4)[0]
+            hostname, _ = _read_dns_name(packet, offset + 6)
+            return Service(hostname, address, port)
+        offset = end
+    raise DiscoveryError(f"No SRV record for {service_type} in heat pump response")
+
+
+def discover_at_ip(service_type: str, address: str, timeout: float, expected_hostname: str | None = None) -> Service:
+    """Query one device directly when multicast service browsing is unavailable."""
+    try:
+        address = str(ipaddress.IPv4Address(address))
+    except ipaddress.AddressValueError as exc:
+        raise DiscoveryError("--host must be the heat pump's IPv4 address") from exc
+    labels = service_type.rstrip(".").split(".")
+    question = b"".join(bytes((len(label),)) + label.encode("ascii") for label in labels) + b"\0"
+    packet = struct.pack("!HHHHHH", 0, 0, 1, 0, 0, 0) + question + struct.pack("!HH", 12, 0x8001)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(timeout)
+        sock.sendto(packet, (address, 5353))
+        try:
+            response, peer = sock.recvfrom(4096)
+        except socket.timeout as exc:
+            raise DiscoveryError(f"No {service_type} response from {address}") from exc
+    if peer[0] != address:
+        raise DiscoveryError("mDNS response came from a different device")
+    service = _srv_from_response(response, service_type, address)
+    if expected_hostname and service.hostname.rstrip(".").lower() != expected_hostname.rstrip(".").lower():
+        raise DiscoveryError(f"Service at {address} belongs to {service.hostname}, not {expected_hostname}")
+    return service
