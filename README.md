@@ -6,21 +6,20 @@ The protocol and register addresses come from Triple Solar's [Modbus API](https:
 
 ## Requirements
 
-- Python 3.11 or later on a computer connected to the heat pump's local network.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) on a computer connected to the heat pump's local network. The project requests Python 3.11 or later; uv can install it if needed.
 - Access to **My Triple Solar** to enable pairing mode for the first run.
 - Local mDNS traffic (UDP 5353) and connectivity to the heat pump's Modbus TLS port (normally 802). Pairing also uses a temporary HTTPS port advertised via mDNS.
 
-## Run on Windows PowerShell
+## Run on Windows PowerShell with uv
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
+uv sync
 ```
 
 Enable pairing mode in My Triple Solar and immediately run:
 
 ```powershell
-.\.venv\Scripts\triplesolar-demo.exe pair
+uv run triplesolar-demo pair
 ```
 
 The pairing window lasts at most one minute. The command saves `certs/root_ca.pem`, `certs/client_cert.pem`, `certs/client_key.pem`, and `certs/device_hostname.txt`.
@@ -28,7 +27,7 @@ The pairing window lasts at most one minute. The command saves `certs/root_ca.pe
 Then read one snapshot:
 
 ```powershell
-.\.venv\Scripts\triplesolar-demo.exe read
+uv run triplesolar-demo read
 ```
 
 The output is JSON with operating state, hot water tank and heating supply temperatures, compressor frequency, electrical power, and thermal power. Thermal power can be negative while cooling. An optional register that is unavailable appears with a `null` value and an error label. These values are from the first heat pump module; a Duo setup needs additional module registers.
@@ -36,8 +35,10 @@ The output is JSON with operating state, hot water tank and heating supply tempe
 To use a different private credential location, put `--certs PATH` before the command. For example:
 
 ```powershell
-.\.venv\Scripts\triplesolar-demo.exe --certs C:\heatpump-certs read
+uv run triplesolar-demo --certs C:\heatpump-certs read
 ```
+
+`pyproject.toml` is the single source for runtime dependencies and the `uv_build` build backend. `uv.lock` pins the resolved versions, and `uv run` manages the project's `.venv` automatically.
 
 ## Certificate and network behavior
 
@@ -52,7 +53,7 @@ The demo reads each register separately because older heat pump firmware can rej
 ## Development check
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -v
 ```
 
 This check uses no heat pump. A successful live `read` still requires a paired physical device. Once the local demo works, its TLS connection and register definitions can be reused in a Home Assistant custom integration.
