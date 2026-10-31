@@ -1,6 +1,6 @@
 {
   "domain": "triplesolar_tls",
-  "name": "Triple Solar TLS",
+  "name": "Triple Solar TLS (Unofficial)",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["zeroconf"],

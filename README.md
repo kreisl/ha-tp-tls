@@ -1,6 +1,20 @@
-# Triple Solar heat pump 5: local Modbus TLS demo
+# Triple Solar TLS for Home Assistant (unofficial)
 
-This repository contains a **read-only local demo** and a Home Assistant custom integration for a Triple Solar PVT heat pump 5. Both use Modbus TLS and read six input registers, then calculate an estimated COP. Neither writes heat pump settings.
+An unofficial, read-only Home Assistant custom integration for the Triple Solar PVT heat pump 5. It connects locally over Modbus TLS, reads six input registers, and calculates an estimated COP. It does not write heat pump settings and is not affiliated with or supported by Triple Solar. A separate command-line demo is included for development.
+
+## Install with HACS
+
+After this repository is published on GitHub, add its URL to HACS as a custom **Integration** repository and install **Triple Solar TLS (Unofficial)**. Restart Home Assistant, then add **Triple Solar TLS (Unofficial)** under Settings → Devices & services. HACS installs the files but does not configure the heat pump.
+
+Home Assistant Core 2026.10.4 or later is required. Home Assistant must reach the heat pump on its local network. Its setup flow browses advertised heat pumps; if none appears, enter the heat pump's IPv4 address. Enable Modbus TLS pairing mode in My Triple Solar when prompted and submit within one minute. Home Assistant creates its own client certificate. The Windows demo's `certs/` directory is not copied to Home Assistant.
+
+The integration creates seven sensors: operating state, hot water tank temperature, heating supply temperature, compressor frequency, electrical power, thermal power, and estimated COP. It polls every 10 seconds and marks unavailable readings accordingly. Estimated COP has no unit and is unavailable when the compressor is stopped, thermal power is zero or negative, or electrical power is zero. Values are from the first heat pump module; Duo setups need additional module registers.
+
+Triple Solar documents a 30-second communication timeout when heating or cooling is set to Modbus control. Normal polling provides a margin, but a Home Assistant or network outage can still trigger the timeout. Heatcurve mode should not depend on that timeout. The root CA, client certificate, and private key are stored in Home Assistant's config entry data; protect backups containing that data. Pairing initially trusts the device's self-signed HTTPS service on the selected local IP, so pair only on a trusted LAN.
+
+This integration has not yet been installed on Home Assistant Green. Its config flow, entity registration, and HACS installation still need live verification before a public release. Before publishing, replace the `OWNER/REPOSITORY` placeholders in [`manifest.json`](custom_components/triplesolar_tls/manifest.json) with the new public GitHub repository URL, choose an open-source license, and set a GitHub description and topics. HACS validation checks those repository settings.
+
+## Command-line demo
 
 The protocol and register addresses come from Triple Solar's [Modbus API](https://kennisbank.triplesolar.eu/modbus/modbus-api) and [pairing guide](https://kennisbank.triplesolar.eu/modbus/modbus-tls-bootstrapping-pairing). The pairing exchange follows the [manufacturer's public demo](https://gitlab.com/triple-solar/public/modbus-demo). Triple Solar advertises Modbus TLS via `_mbap-s._tcp` and its pairing service via `_ts-csr._tcp` on the local network.
 
@@ -65,21 +79,13 @@ uv run python -m unittest discover -s tests -v
 
 This check uses no heat pump. A successful live `read` still requires a paired physical device.
 
-## Home Assistant integration (local development)
+## Development checks
 
-The HACS-compatible integration is in [`custom_components/triplesolar_tls/`](custom_components/triplesolar_tls/). It targets Home Assistant Core 2026.10.4, uses only packages already included in that release, and is intentionally read-only. It creates seven sensors: operating state, hot water tank temperature, heating supply temperature, compressor frequency, electrical power, thermal power, and estimated COP. It polls every 10 seconds and marks unavailable readings accordingly. Estimated COP has no unit and is unavailable when the compressor is stopped, thermal power is zero or negative, or electrical power is zero. Triple Solar documents a 30-second communication timeout when heating or cooling is set to Modbus control; faster polling provides a margin during normal operation but does not prevent a timeout if Home Assistant stops or the network fails. Heatcurve mode should not depend on that timeout.
-
-Its UI setup browses the local network for advertised heat pumps so you can select one. You can instead enter the heat pump's IPv4 address if multicast discovery does not show it. The setup then prompts you to enable Modbus TLS pairing mode in My Triple Solar. Home Assistant creates **its own** client certificate. The root CA, client certificate, and private key are kept in Home Assistant's local config entry storage, outside the integration folder, so HACS updates do not replace them. Do not share Home Assistant backups containing that config entry.
-
-When an address is entered manually, the integration queries that heat pump directly for its advertised Modbus service. Pairing likewise queries the selected device's advertised pairing service. Its normal Modbus connection verifies the server certificate against the paired root CA and checks the saved device hostname.
-
-This repository has not been published or installed on Home Assistant Green yet. The `documentation` and `issue_tracker` entries in [`manifest.json`](custom_components/triplesolar_tls/manifest.json) contain `OWNER/REPOSITORY` placeholders that must be replaced with the eventual public GitHub repository URL before HACS can install it. After publication, add that URL in HACS as a custom **Integration** repository, install it, and add **Triple Solar TLS** under Settings → Devices & services. The Green must reach the heat pump at its local IP; your Windows demo's `certs/` directory is not copied over.
-
-Local checks:
+The Home Assistant integration is in [`custom_components/triplesolar_tls/`](custom_components/triplesolar_tls/). Its normal Modbus connection verifies the server certificate against the paired root CA and checks the saved device hostname. Run these local checks:
 
 ```powershell
 uv run python -m unittest discover -s tests -v
 uv run python -m compileall -q custom_components
 ```
 
-The code has been checked with a live TLS read using the paired demo certificates. The Home Assistant config flow, entity registration, and HACS installation still need to be verified on Green.
+The command-line demo has been checked with a live TLS read using paired demo certificates. The Home Assistant integration still needs live verification.
