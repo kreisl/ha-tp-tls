@@ -45,6 +45,18 @@ def decode(name: str, raw: int) -> int | float | str:
     return round(value * scale, 1) if scale != 1 else value
 
 
+def estimate_cop(result: dict[str, dict[str, object]]) -> float | None:
+    """Estimate instantaneous heating COP from measured power while running."""
+    thermal = result["thermal_power"]["value"]
+    electric = result["electric_power"]["value"]
+    frequency = result["compressor_frequency"]["value"]
+    if not all(isinstance(value, (int, float)) for value in (thermal, electric, frequency)):
+        return None
+    if thermal <= 0 or electric <= 0 or frequency <= 0:
+        return None
+    return round(thermal / electric, 2)
+
+
 def _verify_identity(sock: ssl.SSLSocket, expected_hostname: str) -> None:
     der = sock.getpeercert(binary_form=True)
     if not der:
@@ -89,6 +101,7 @@ def read_once(certs_dir: Path, discovery_timeout: float = 10, host: str | None =
                 result[name] = {"value": None, "unit": unit, "error": "register not implemented"}
                 continue
             result[name] = {"value": decode(name, raw), "unit": unit}
+        result["estimated_cop"] = {"value": estimate_cop(result), "unit": None}
         return result
     finally:
         client.close()

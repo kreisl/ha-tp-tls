@@ -46,6 +46,11 @@ SENSORS = (
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
     ),
+    SensorEntityDescription(
+        key="estimated_cop", name="Estimated COP",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:chart-line",
+    ),
 )
 
 
@@ -56,7 +61,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
 
 class TripleSolarSensor(CoordinatorEntity[TripleSolarCoordinator], SensorEntity):
-    """One input register or decoded operating state."""
+    """One measured or calculated heat pump value."""
 
     _attr_has_entity_name = True
 

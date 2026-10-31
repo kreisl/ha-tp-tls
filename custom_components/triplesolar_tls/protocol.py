@@ -167,6 +167,18 @@ async def _read_register(reader: asyncio.StreamReader, writer: asyncio.StreamWri
     return struct.unpack_from("!H", pdu, 2)[0]
 
 
+def estimate_cop(values: dict[str, int | float | str | None]) -> float | None:
+    """Estimate instantaneous heating COP from measured power while running."""
+    thermal = values.get("thermal_power")
+    electric = values.get("electric_power")
+    frequency = values.get("compressor_frequency")
+    if not all(isinstance(value, (int, float)) for value in (thermal, electric, frequency)):
+        return None
+    if thermal <= 0 or electric <= 0 or frequency <= 0:
+        return None
+    return round(thermal / electric, 2)
+
+
 async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLContext) -> dict[str, int | float | str | None]:
     """Read one snapshot over certificate- and hostname-verified TLS."""
     async with asyncio.timeout(15):
@@ -182,6 +194,7 @@ async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLCon
                     values[name] = None
                     continue
                 values[name] = None if name != "heat_pump_state" and raw == 0xFFFF else decode(name, raw)
+            values["estimated_cop"] = estimate_cop(values)
             return values
         finally:
             writer.close()

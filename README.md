@@ -1,6 +1,6 @@
 # Triple Solar heat pump 5: local Modbus TLS demo
 
-This repository contains a **read-only local demo** and a Home Assistant custom integration for a Triple Solar PVT heat pump 5. Both use Modbus TLS and read six input registers. Neither writes heat pump settings.
+This repository contains a **read-only local demo** and a Home Assistant custom integration for a Triple Solar PVT heat pump 5. Both use Modbus TLS and read six input registers, then calculate an estimated COP. Neither writes heat pump settings.
 
 The protocol and register addresses come from Triple Solar's [Modbus API](https://kennisbank.triplesolar.eu/modbus/modbus-api) and [pairing guide](https://kennisbank.triplesolar.eu/modbus/modbus-tls-bootstrapping-pairing). The pairing exchange follows the [manufacturer's public demo](https://gitlab.com/triple-solar/public/modbus-demo). Triple Solar advertises Modbus TLS via `_mbap-s._tcp` and its pairing service via `_ts-csr._tcp` on the local network.
 
@@ -30,7 +30,7 @@ Then read one snapshot:
 uv run triplesolar-demo read
 ```
 
-The output is JSON with operating state, hot water tank and heating supply temperatures, compressor frequency, electrical power, and thermal power. Thermal power can be negative while cooling. An optional register that is unavailable appears with a `null` value and an error label. These values are from the first heat pump module; a Duo setup needs additional module registers.
+The output is JSON with operating state, hot water tank and heating supply temperatures, compressor frequency, electrical power, thermal power, and estimated COP. Thermal power can be negative while cooling. Estimated COP is the instantaneous heating ratio of thermal power to electrical power; it is `null` while cooling, idle, or when a required measurement is unavailable. An optional register that is unavailable appears with a `null` value and an error label. These values are from the first heat pump module; a Duo setup needs additional module registers.
 
 If multicast discovery fails but you know the heat pump's IPv4 address, use `--host` before the command. This queries only that device for its advertised pairing or Modbus TLS service and port:
 
@@ -67,7 +67,7 @@ This check uses no heat pump. A successful live `read` still requires a paired p
 
 ## Home Assistant integration (local development)
 
-The HACS-compatible integration is in [`custom_components/triplesolar_tls/`](custom_components/triplesolar_tls/). It targets Home Assistant Core 2026.10.4, uses only packages already included in that release, and is intentionally read-only. It creates six sensors: operating state, hot water tank temperature, heating supply temperature, compressor frequency, electrical power, and thermal power. It polls every 30 seconds and marks unavailable readings accordingly.
+The HACS-compatible integration is in [`custom_components/triplesolar_tls/`](custom_components/triplesolar_tls/). It targets Home Assistant Core 2026.10.4, uses only packages already included in that release, and is intentionally read-only. It creates seven sensors: operating state, hot water tank temperature, heating supply temperature, compressor frequency, electrical power, thermal power, and estimated COP. It polls every 30 seconds and marks unavailable readings accordingly. Estimated COP has no unit and is unavailable when the compressor is stopped, thermal power is zero or negative, or electrical power is zero.
 
 Its UI setup asks for the heat pump's IPv4 address, then prompts you to enable Modbus TLS pairing mode in My Triple Solar. Home Assistant creates **its own** client certificate. The root CA, client certificate, and private key are kept in Home Assistant's local config entry storage, outside the integration folder, so HACS updates do not replace them. Do not share Home Assistant backups containing that config entry.
 

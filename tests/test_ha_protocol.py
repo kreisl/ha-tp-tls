@@ -80,6 +80,18 @@ class ProtocolTests(unittest.TestCase):
     def test_signed_cooling_power(self):
         self.assertEqual(protocol.decode("thermal_power", 0xFC18), -1000)
 
+    def test_estimated_cop_only_while_heating(self):
+        values = {"thermal_power": 2437, "electric_power": 502, "compressor_frequency": 42.4}
+        self.assertEqual(protocol.estimate_cop(values), 4.85)
+        for overrides in (
+            {"thermal_power": -1000},
+            {"electric_power": 0},
+            {"compressor_frequency": 0},
+            {"thermal_power": None},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertIsNone(protocol.estimate_cop(values | overrides))
+
 
 if __name__ == "__main__":
     unittest.main()

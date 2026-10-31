@@ -46,6 +46,7 @@ class RegisterDecodingTests(unittest.TestCase):
         self.assertEqual(result["heat_pump_state"]["value"], "heating_priority")
         self.assertIsNone(result["dhw_tank_temperature"]["value"])
         self.assertEqual(result["electric_power"]["value"], 1800)
+        self.assertEqual(result["estimated_cop"]["value"], 2.39)
         self.assertEqual(client.read_input_registers.call_count, len(REGISTERS))
         self.assertEqual(client.method_calls[-1][0], "close")
 
