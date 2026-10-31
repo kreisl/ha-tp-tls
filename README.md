@@ -12,7 +12,7 @@ The integration creates seven sensors: operating state, hot water tank temperatu
 
 Triple Solar documents a 30-second communication timeout when heating or cooling is set to Modbus control. Normal polling provides a margin, but a Home Assistant or network outage can still trigger the timeout. Heatcurve mode should not depend on that timeout. The root CA, client certificate, and private key are stored in Home Assistant's config entry data; protect backups containing that data. Pairing initially trusts the device's self-signed HTTPS service on the selected local IP, so pair only on a trusted LAN.
 
-This integration has not yet been installed on Home Assistant Green. Its config flow, entity registration, and HACS installation still need live verification before a public release. Before publishing, replace the `OWNER/REPOSITORY` placeholders in [`manifest.json`](custom_components/triplesolar_tls/manifest.json) with the new public GitHub repository URL, choose an open-source license, and set a GitHub description and topics. HACS validation checks those repository settings.
+This integration has not yet been installed on Home Assistant Green. Its config flow, entity registration, and HACS installation still need live verification before a public release. The code is licensed under [MIT](LICENSE). Before publishing, replace the `OWNER/REPOSITORY` placeholders in [`manifest.json`](custom_components/triplesolar_tls/manifest.json) with the new public GitHub repository URL, and set a GitHub description and topics. HACS validation checks those repository settings.
 
 ## Command-line demo
 
