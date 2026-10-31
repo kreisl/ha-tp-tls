@@ -1,0 +1,13 @@
+{
+  "domain": "triplesolar_tls",
+  "name": "Triple Solar TLS",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/OWNER/REPOSITORY#readme",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/OWNER/REPOSITORY/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,188 @@
+"""Small, read-only Modbus TLS client for the PVT heat pump 5.
+
+The integration only needs function 0x04, so it carries no external Modbus
+dependency. Each poll uses one CA-verified TLS connection and six reads.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import socket
+import ssl
+import struct
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+MODBUS_SERVICE = "_mbap-s._tcp.local."
+PAIRING_SERVICE = "_ts-csr._tcp.local."
+
+
+class ProtocolError(Exception):
+    """An invalid Modbus or mDNS reply."""
+
+
+class RegisterUnavailable(ProtocolError):
+    """The device does not implement an optional register."""
+
+
+@dataclass(frozen=True)
+class Service:
+    hostname: str
+    address: str
+    port: int
+
+
+def _dns_name(packet: bytes, offset: int) -> tuple[str, int]:
+    labels: list[str] = []
+    next_offset: int | None = None
+    for _ in range(32):
+        if offset >= len(packet):
+            raise ProtocolError("Truncated mDNS name")
+        size = packet[offset]
+        if size & 0xC0 == 0xC0:
+            if offset + 1 >= len(packet):
+                raise ProtocolError("Truncated mDNS pointer")
+            pointer = ((size & 0x3F) << 8) | packet[offset + 1]
+            if pointer >= offset:
+                raise ProtocolError("Invalid mDNS pointer")
+            if next_offset is None:
+                next_offset = offset + 2
+            offset = pointer
+            continue
+        if size & 0xC0:
+            raise ProtocolError("Invalid mDNS label")
+        offset += 1
+        if size == 0:
+            return ".".join(labels), next_offset if next_offset is not None else offset
+        if offset + size > len(packet):
+            raise ProtocolError("Truncated mDNS label")
+        labels.append(packet[offset:offset + size].decode("ascii"))
+        offset += size
+    raise ProtocolError("mDNS name is too long")
+
+
+def _service_from_response(packet: bytes, service_type: str, address: str) -> Service:
+    if len(packet) < 12:
+        raise ProtocolError("Truncated mDNS response")
+    _, flags, questions, answers, authorities, additional = struct.unpack_from("!HHHHHH", packet)
+    if not flags & 0x8000:
+        raise ProtocolError("Received an mDNS query")
+    offset = 12
+    for _ in range(questions):
+        _, offset = _dns_name(packet, offset)
+        offset += 4
+    for _ in range(answers + authorities + additional):
+        name, offset = _dns_name(packet, offset)
+        if offset + 10 > len(packet):
+            raise ProtocolError("Truncated mDNS record")
+        record_type, _, _, length = struct.unpack_from("!HHIH", packet, offset)
+        offset += 10
+        end = offset + length
+        if end > len(packet):
+            raise ProtocolError("Truncated mDNS record data")
+        if record_type == 33 and name.lower().endswith("." + service_type.rstrip(".").lower()):
+            if length < 7:
+                raise ProtocolError("Truncated mDNS SRV record")
+            port = struct.unpack_from("!H", packet, offset + 4)[0]
+            hostname, _ = _dns_name(packet, offset + 6)
+            return Service(hostname, address, port)
+        offset = end
+    raise ProtocolError(f"No {service_type} service at {address}")
+
+
+def discover_at_ip(service_type: str, address: str, timeout: float = 3) -> Service:
+    """Ask one heat pump directly for its advertised service and port."""
+    address = str(ipaddress.IPv4Address(address))
+    question = b"".join(
+        bytes((len(label),)) + label.encode("ascii")
+        for label in service_type.rstrip(".").split(".")
+    ) + b"\0"
+    query = struct.pack("!HHHHHH", 0, 0, 1, 0, 0, 0) + question + struct.pack("!HH", 12, 0x8001)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(timeout)
+        sock.sendto(query, (address, 5353))
+        try:
+            packet, peer = sock.recvfrom(4096)
+        except socket.timeout as exc:
+            raise ProtocolError(f"No {service_type} reply from {address}") from exc
+    if peer[0] != address:
+        raise ProtocolError("mDNS reply came from another device")
+    return _service_from_response(packet, service_type, address)
+
+
+def make_ssl_context(root_ca: str, client_cert: str, client_key: str) -> ssl.SSLContext:
+    """Load the client key into an SSL context without retaining a second copy."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cadata=root_ca)
+    with tempfile.TemporaryDirectory(prefix="triplesolar_tls_") as directory:
+        cert_path = Path(directory) / "client.pem"
+        key_path = Path(directory) / "client.key"
+        cert_path.write_text(client_cert, encoding="ascii")
+        key_path.write_text(client_key, encoding="ascii")
+        key_path.chmod(0o600)
+        context.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
+    return context
+
+
+REGISTERS = {
+    "heat_pump_state": (0x0000, 1, True),
+    "dhw_tank_temperature": (0x0025, 0.1, True),
+    "heating_supply_temperature": (0x0045, 0.1, True),
+    "compressor_frequency": (0x0422, 0.1, False),
+    "electric_power": (0x0680, 1, False),
+    "thermal_power": (0x0681, 1, True),
+}
+
+STATES = {
+    -1: "fault", 0: "off", 1: "dhw_priority", 2: "dhw_no_priority",
+    3: "heating_priority", 4: "heating_no_priority", 5: "cooling_priority",
+    6: "cooling_no_priority", 7: "program_active", 8: "dhw_handover",
+    9: "heating_handover", 10: "cooling_handover",
+}
+
+
+def decode(name: str, raw: int) -> int | float | str:
+    _, scale, signed = REGISTERS[name]
+    value = raw - 0x10000 if signed and raw >= 0x8000 else raw
+    if name == "heat_pump_state":
+        return STATES.get(value, f"unknown({value})")
+    return round(value * scale, 1) if scale != 1 else value
+
+
+async def _read_register(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, address: int, transaction: int) -> int:
+    # MBAP: transaction, protocol 0, length 6, unit 1; PDU: function 4, address, count 1.
+    writer.write(struct.pack("!HHHBBHH", transaction, 0, 6, 1, 4, address, 1))
+    await writer.drain()
+    header = await reader.readexactly(7)
+    response_id, protocol, length, unit = struct.unpack("!HHHB", header)
+    if response_id != transaction or protocol != 0 or unit != 1 or not 2 <= length <= 253:
+        raise ProtocolError("Invalid Modbus TLS response header")
+    pdu = await reader.readexactly(length - 1)
+    if pdu[0] == 0x84 and len(pdu) == 2 and pdu[1] == 2:
+        raise RegisterUnavailable(f"Input register 0x{address:04X} is not implemented")
+    if len(pdu) != 4 or pdu[:2] != b"\x04\x02":
+        raise ProtocolError(f"Invalid Modbus response for input register 0x{address:04X}")
+    return struct.unpack_from("!H", pdu, 2)[0]
+
+
+async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLContext) -> dict[str, int | float | str | None]:
+    """Read one snapshot over certificate- and hostname-verified TLS."""
+    async with asyncio.timeout(15):
+        reader, writer = await asyncio.open_connection(host, port, ssl=context, server_hostname=hostname)
+        try:
+            values: dict[str, int | float | str | None] = {}
+            for transaction, (name, (address, _, _)) in enumerate(REGISTERS.items(), start=1):
+                try:
+                    raw = await _read_register(reader, writer, address, transaction)
+                except RegisterUnavailable:
+                    if name == "heat_pump_state":
+                        raise
+                    values[name] = None
+                    continue
+                values[name] = None if name != "heat_pump_state" and raw == 0xFFFF else decode(name, raw)
+            return values
+        finally:
+            writer.close()
+            await writer.wait_closed()

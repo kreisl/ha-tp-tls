@@ -1,0 +1,85 @@
+"""Offline checks for the HACS integration's self-contained wire reader."""
+
+import importlib.util
+from pathlib import Path
+import struct
+import sys
+import unittest
+
+
+SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "triplesolar_tls" / "protocol.py"
+SPEC = importlib.util.spec_from_file_location("triplesolar_ha_protocol_test", SOURCE)
+protocol = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = protocol
+SPEC.loader.exec_module(protocol)
+
+
+def dns_name(value: str) -> bytes:
+    return b"".join(bytes((len(label),)) + label.encode() for label in value.split(".")) + b"\0"
+
+
+class FakeWriter:
+    def __init__(self):
+        self.request = b""
+
+    def write(self, payload):
+        self.request += payload
+
+    async def drain(self):
+        pass
+
+
+class FakeReader:
+    def __init__(self, payload):
+        self.payload = payload
+
+    async def readexactly(self, count):
+        result, self.payload = self.payload[:count], self.payload[count:]
+        if len(result) != count:
+            raise EOFError("Incomplete fake reply")
+        return result
+
+
+def run_immediate(coroutine):
+    """Drive a fake-I/O coroutine without opening a Windows event-loop socket."""
+    try:
+        coroutine.send(None)
+    except StopIteration as finished:
+        return finished.value
+    raise AssertionError("Fake I/O unexpectedly suspended")
+
+
+class ProtocolTests(unittest.TestCase):
+    def test_direct_discovery_parses_service_port(self):
+        service = "_mbap-s._tcp.local"
+        question = dns_name(service) + struct.pack("!HH", 12, 0x8001)
+        data = struct.pack("!HHH", 0, 0, 802) + dns_name("hpcb-example.local")
+        answer = dns_name("hpcb-example." + service) + struct.pack("!HHIH", 33, 1, 10, len(data)) + data
+        packet = struct.pack("!HHHHHH", 0, 0x8400, 1, 1, 0, 0) + question + answer
+
+        resolved = protocol._service_from_response(packet, service + ".", "192.0.2.5")
+
+        self.assertEqual((resolved.hostname, resolved.address, resolved.port),
+                         ("hpcb-example.local", "192.0.2.5", 802))
+
+    def test_read_register_uses_only_function_four(self):
+        writer = FakeWriter()
+        reader = FakeReader(struct.pack("!HHHB", 7, 0, 5, 1) + b"\x04\x02\x01\x2c")
+
+        value = run_immediate(protocol._read_register(reader, writer, 0x0025, 7))
+
+        self.assertEqual(value, 300)
+        self.assertEqual(writer.request, struct.pack("!HHHBBHH", 7, 0, 6, 1, 4, 0x0025, 1))
+
+    def test_illegal_address_is_optional_register_error(self):
+        reader = FakeReader(struct.pack("!HHHB", 7, 0, 3, 1) + b"\x84\x02")
+
+        with self.assertRaises(protocol.RegisterUnavailable):
+            run_immediate(protocol._read_register(reader, FakeWriter(), 0x0025, 7))
+
+    def test_signed_cooling_power(self):
+        self.assertEqual(protocol.decode("thermal_power", 0xFC18), -1000)
+
+
+if __name__ == "__main__":
+    unittest.main()

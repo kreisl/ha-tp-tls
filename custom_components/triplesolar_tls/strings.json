@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Triple Solar heat pump",
+        "description": "Enter the heat pump's local IPv4 address. Home Assistant will contact its Modbus TLS service directly.",
+        "data": {"host": "Heat pump IPv4 address"}
+      },
+      "pair": {
+        "title": "Pair with the heat pump",
+        "description": "Enable Modbus TLS pairing mode in My Triple Solar, then select Submit within one minute. Home Assistant creates its own client certificate and checks one read-only snapshot."
+      }
+    },
+    "error": {
+      "invalid_host": "Enter a valid IPv4 address.",
+      "cannot_connect": "Could not find the heat pump's Modbus TLS service at this address.",
+      "cannot_pair": "Pairing failed. Enable pairing mode again, then retry within one minute.",
+      "cannot_read": "Paired, but the secure status read failed. Retry without re-enabling pairing mode."
+    },
+    "abort": {"already_configured": "This heat pump is already configured."}
+  }
+}

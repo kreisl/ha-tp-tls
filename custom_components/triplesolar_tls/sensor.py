@@ -1,0 +1,82 @@
+"""Read-only entities for the Triple Solar PVT heat pump 5."""
+
+from __future__ import annotations
+
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfFrequency, UnitOfPower, UnitOfTemperature
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from . import TripleSolarCoordinator
+from .const import CONF_HOSTNAME, DOMAIN
+
+
+SENSORS = (
+    SensorEntityDescription(key="heat_pump_state", name="Operating state", icon="mdi:heat-pump"),
+    SensorEntityDescription(
+        key="dhw_tank_temperature", name="Hot water tank temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="heating_supply_temperature", name="Heating supply temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="compressor_frequency", name="Compressor frequency",
+        device_class=SensorDeviceClass.FREQUENCY,
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="electric_power", name="Electric power",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="thermal_power", name="Thermal power",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
+    """Expose the values supplied by the coordinator."""
+    coordinator: TripleSolarCoordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities(TripleSolarSensor(coordinator, entry, description) for description in SENSORS)
+
+
+class TripleSolarSensor(CoordinatorEntity[TripleSolarCoordinator], SensorEntity):
+    """One input register or decoded operating state."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: TripleSolarCoordinator, entry: ConfigEntry, description: SensorEntityDescription) -> None:
+        super().__init__(coordinator)
+        self.entity_description = description
+        hostname = entry.data[CONF_HOSTNAME]
+        self._attr_unique_id = f"{hostname}_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, hostname)},
+            name="Triple Solar PVT heat pump 5",
+            manufacturer="Triple Solar",
+            model="PVT heat pump 5",
+        )
+
+    @property
+    def available(self) -> bool:
+        """A missing optional register is unavailable while other values work."""
+        return super().available and self.coordinator.data.get(self.entity_description.key) is not None
+
+    @property
+    def native_value(self) -> int | float | str | None:
+        return self.coordinator.data.get(self.entity_description.key)
