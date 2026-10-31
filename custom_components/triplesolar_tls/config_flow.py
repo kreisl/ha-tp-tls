@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigFlowResult
 
 from .const import CONF_CA, CONF_CERT, CONF_HOSTNAME, CONF_KEY, CONF_PORT, DOMAIN
 from .pairing import Credentials, pair_at_ip
-from .protocol import MODBUS_SERVICE, ProtocolError, discover_at_ip, make_ssl_context, read_snapshot
+from .protocol import MODBUS_SERVICE, ProtocolError, Service, discover_all, discover_at_ip, make_ssl_context, read_snapshot
 
 
 class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -30,33 +30,54 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._hostname: str | None = None
         self._port: int = 802
         self._credentials: Credentials | None = None
+        self._discovered: dict[str, Service] = {}
 
     async def async_step_user(self, user_input: dict | None = None) -> ConfigFlowResult:
-        """Find the device by IPv4 address before opening the pairing window."""
+        """Offer local mDNS discoveries or a manually entered IPv4 address."""
         errors: dict[str, str] = {}
-        if user_input is not None:
+        if user_input is None:
             try:
-                host = str(ipaddress.IPv4Address(user_input[CONF_HOST]))
-            except ipaddress.AddressValueError:
-                errors[CONF_HOST] = "invalid_host"
-            else:
+                services = await self.hass.async_add_executor_job(discover_all)
+            except OSError:
+                services = []
+            self._discovered = {service.hostname: service for service in services}
+        if user_input is not None:
+            manual_host = user_input.get(CONF_HOST)
+            selected = user_input.get("discovered")
+            if manual_host:
                 try:
-                    service = await self.hass.async_add_executor_job(discover_at_ip, MODBUS_SERVICE, host, 4)
-                except (OSError, ProtocolError):
-                    errors["base"] = "cannot_connect"
+                    host = str(ipaddress.IPv4Address(manual_host))
+                except ipaddress.AddressValueError:
+                    errors[CONF_HOST] = "invalid_host"
                 else:
-                    self._host = host
-                    self._hostname = service.hostname
-                    self._port = service.port
-                    await self.async_set_unique_id(service.hostname.lower())
-                    self._abort_if_unique_id_configured()
-                    return await self.async_step_pair()
+                    try:
+                        service = await self.hass.async_add_executor_job(discover_at_ip, MODBUS_SERVICE, host, 4)
+                    except (OSError, ProtocolError):
+                        errors["base"] = "cannot_connect"
+                    else:
+                        return await self._async_select_service(service)
+            elif selected in self._discovered:
+                return await self._async_select_service(self._discovered[selected])
+            else:
+                errors["base"] = "select_or_enter"
 
+        fields = {probatio.Optional(CONF_HOST): str}
+        if self._discovered:
+            choices = {hostname: f"{hostname} ({service.address})" for hostname, service in self._discovered.items()}
+            fields[probatio.Optional("discovered")] = probatio.In(choices)
         return self.async_show_form(
             step_id="user",
-            data_schema=probatio.Schema({probatio.Required(CONF_HOST): str}),
+            data_schema=probatio.Schema(fields),
             errors=errors,
         )
+
+    async def _async_select_service(self, service: Service) -> ConfigFlowResult:
+        self._host = service.address
+        self._hostname = service.hostname
+        self._port = service.port
+        await self.async_set_unique_id(service.hostname.lower())
+        self._abort_if_unique_id_configured()
+        return await self.async_step_pair()
 
     async def async_step_pair(self, user_input: dict | None = None) -> ConfigFlowResult:
         """Pair during the one-minute window, then verify a read-only TLS read."""

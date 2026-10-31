@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import sys
 import unittest
+from unittest.mock import MagicMock, patch
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "triplesolar_tls" / "protocol.py"
@@ -50,6 +51,27 @@ def run_immediate(coroutine):
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_multicast_browse_collects_advertised_devices(self):
+        info = MagicMock()
+        info.server = "hpcb-example.local."
+        info.port = 802
+        info.parsed_addresses.return_value = ["192.0.2.5"]
+        with (patch.object(protocol, "Zeroconf") as zeroconf,
+              patch.object(protocol, "ServiceBrowser") as browser,
+              patch.object(protocol, "Event") as event):
+            zeroconf.return_value.get_service_info.return_value = info
+            browser.side_effect = lambda zc, type_, listener: (
+                listener.add_service(zc, type_, "hpcb-example." + type_)
+                or MagicMock()
+            )
+
+            services = protocol.discover_all(timeout=0)
+
+            self.assertEqual(services, [protocol.Service("hpcb-example.local", "192.0.2.5", 802)])
+            info.parsed_addresses.assert_called_once_with(protocol.IPVersion.V4Only)
+            event.return_value.wait.assert_called_once_with(0)
+            zeroconf.return_value.close.assert_called_once()
+
     def test_direct_discovery_parses_service_port(self):
         service = "_mbap-s._tcp.local"
         question = dns_name(service) + struct.pack("!HH", 12, 0x8001)

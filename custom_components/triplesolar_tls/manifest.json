@@ -3,7 +3,7 @@
   "name": "Triple Solar TLS",
   "codeowners": [],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["zeroconf"],
   "documentation": "https://github.com/OWNER/REPOSITORY#readme",
   "integration_type": "device",
   "iot_class": "local_polling",

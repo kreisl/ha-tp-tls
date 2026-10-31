@@ -14,6 +14,9 @@ import struct
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
+
+from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
 MODBUS_SERVICE = "_mbap-s._tcp.local."
 PAIRING_SERVICE = "_ts-csr._tcp.local."
@@ -32,6 +35,40 @@ class Service:
     hostname: str
     address: str
     port: int
+
+
+class _DiscoveryListener(ServiceListener):
+    """Collect heat pumps advertised on the local network."""
+
+    def __init__(self) -> None:
+        self.services: dict[str, Service] = {}
+
+    def add_service(self, zc: Zeroconf, type_: str, name: str) -> None:
+        info = zc.get_service_info(type_, name)
+        if info is None or not info.server:
+            return
+        addresses = info.parsed_addresses(IPVersion.V4Only)
+        if addresses:
+            self.services[name] = Service(info.server.rstrip("."), addresses[0], info.port)
+
+    def update_service(self, zc: Zeroconf, type_: str, name: str) -> None:
+        self.add_service(zc, type_, name)
+
+    def remove_service(self, zc: Zeroconf, type_: str, name: str) -> None:
+        self.services.pop(name, None)
+
+
+def discover_all(service_type: str = MODBUS_SERVICE, timeout: float = 4) -> list[Service]:
+    """Browse the local mDNS network for all advertised heat pump services."""
+    listener = _DiscoveryListener()
+    zc = Zeroconf()
+    browser = ServiceBrowser(zc, service_type, listener)
+    try:
+        Event().wait(timeout)
+        return list(listener.services.values())
+    finally:
+        browser.cancel()
+        zc.close()
 
 
 def _dns_name(packet: bytes, offset: int) -> tuple[str, int]:

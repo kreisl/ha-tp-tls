@@ -3,8 +3,8 @@
     "step": {
       "user": {
         "title": "Connect to Triple Solar heat pump",
-        "description": "Enter the heat pump's local IPv4 address. Home Assistant will contact its Modbus TLS service directly.",
-        "data": {"host": "Heat pump IPv4 address"}
+        "description": "Select a discovered heat pump, or enter its local IPv4 address if it is not listed. A manual address takes precedence.",
+        "data": {"host": "Heat pump IPv4 address (optional)", "discovered": "Discovered heat pump"}
       },
       "pair": {
         "title": "Pair with the heat pump",
@@ -13,6 +13,7 @@
     },
     "error": {
       "invalid_host": "Enter a valid IPv4 address.",
+      "select_or_enter": "Select a heat pump or enter its IPv4 address.",
       "cannot_connect": "Could not find the heat pump's Modbus TLS service at this address.",
       "cannot_pair": "Pairing failed. Enable pairing mode again, then retry within one minute.",
       "cannot_read": "Paired, but the secure status read failed. Retry without re-enabling pairing mode."
