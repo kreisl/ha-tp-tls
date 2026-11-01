@@ -1,0 +1,55 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit der Triple Solar-Wärmepumpe verbinden",
+        "description": "Wähle eine gefundene Wärmepumpe aus oder gib ihre lokale IPv4-Adresse ein, falls sie nicht aufgeführt ist. Eine manuell eingegebene Adresse hat Vorrang.",
+        "data": {
+          "host": "IPv4-Adresse der Wärmepumpe (optional)",
+          "discovered": "Gefundene Wärmepumpe"
+        }
+      },
+      "pair": {
+        "title": "Mit der Wärmepumpe koppeln",
+        "description": "Aktiviere den Modbus-TLS-Kopplungsmodus in My Triple Solar und bestätige innerhalb einer Minute. Home Assistant erstellt ein eigenes Client-Zertifikat und prüft einen schreibgeschützten Messwertabruf."
+      }
+    },
+    "error": {
+      "invalid_host": "Gib eine gültige IPv4-Adresse ein.",
+      "select_or_enter": "Wähle eine Wärmepumpe aus oder gib ihre IPv4-Adresse ein.",
+      "cannot_connect": "Der Modbus-TLS-Dienst der Wärmepumpe wurde unter dieser Adresse nicht gefunden.",
+      "cannot_pair": "Die Kopplung ist fehlgeschlagen. Aktiviere den Kopplungsmodus erneut und versuche es innerhalb einer Minute noch einmal.",
+      "cannot_read": "Die Kopplung war erfolgreich, aber das sichere Auslesen der Statuswerte ist fehlgeschlagen. Versuche es erneut, ohne den Kopplungsmodus erneut zu aktivieren."
+    },
+    "abort": {
+      "already_configured": "Diese Wärmepumpe ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "heat_pump_state": {
+        "name": "Betriebszustand",
+        "state": {
+          "fault": "Störung",
+          "off": "Aus",
+          "dhw_priority": "Warmwasser mit Vorrang",
+          "dhw_no_priority": "Warmwasser ohne Vorrang",
+          "heating_priority": "Heizen mit Vorrang",
+          "heating_no_priority": "Heizen ohne Vorrang",
+          "cooling_priority": "Kühlen mit Vorrang",
+          "cooling_no_priority": "Kühlen ohne Vorrang",
+          "program_active": "Programm aktiv",
+          "dhw_handover": "Warmwasser-Übergabe",
+          "heating_handover": "Heizungs-Übergabe",
+          "cooling_handover": "Kühlungs-Übergabe"
+        }
+      },
+      "dhw_tank_temperature": {"name": "Temperatur des Warmwasserspeichers"},
+      "heating_supply_temperature": {"name": "Heizungsvorlauftemperatur"},
+      "compressor_frequency": {"name": "Verdichterfrequenz"},
+      "electric_power": {"name": "Elektrische Leistung"},
+      "thermal_power": {"name": "Thermische Leistung"},
+      "estimated_cop": {"name": "Geschätzte Leistungszahl (COP)"}
+    }
+  }
+}

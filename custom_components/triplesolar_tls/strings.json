@@ -19,5 +19,32 @@
       "cannot_read": "Paired, but the secure status read failed. Retry without re-enabling pairing mode."
     },
     "abort": {"already_configured": "This heat pump is already configured."}
+  },
+  "entity": {
+    "sensor": {
+      "heat_pump_state": {
+        "name": "Operating state",
+        "state": {
+          "fault": "Fault",
+          "off": "Off",
+          "dhw_priority": "Hot water with priority",
+          "dhw_no_priority": "Hot water without priority",
+          "heating_priority": "Heating with priority",
+          "heating_no_priority": "Heating without priority",
+          "cooling_priority": "Cooling with priority",
+          "cooling_no_priority": "Cooling without priority",
+          "program_active": "Program active",
+          "dhw_handover": "Hot water handover",
+          "heating_handover": "Heating handover",
+          "cooling_handover": "Cooling handover"
+        }
+      },
+      "dhw_tank_temperature": {"name": "Hot water tank temperature"},
+      "heating_supply_temperature": {"name": "Heating supply temperature"},
+      "compressor_frequency": {"name": "Compressor frequency"},
+      "electric_power": {"name": "Electric power"},
+      "thermal_power": {"name": "Thermal power"},
+      "estimated_cop": {"name": "Estimated COP"}
+    }
   }
 }

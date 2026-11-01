@@ -13,39 +13,39 @@ from .const import CONF_HOSTNAME, DOMAIN
 
 
 SENSORS = (
-    SensorEntityDescription(key="heat_pump_state", name="Operating state", icon="mdi:heat-pump"),
+    SensorEntityDescription(key="heat_pump_state", translation_key="heat_pump_state", icon="mdi:heat-pump"),
     SensorEntityDescription(
-        key="dhw_tank_temperature", name="Hot water tank temperature",
+        key="dhw_tank_temperature", translation_key="dhw_tank_temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
-        key="heating_supply_temperature", name="Heating supply temperature",
+        key="heating_supply_temperature", translation_key="heating_supply_temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
-        key="compressor_frequency", name="Compressor frequency",
+        key="compressor_frequency", translation_key="compressor_frequency",
         device_class=SensorDeviceClass.FREQUENCY,
         native_unit_of_measurement=UnitOfFrequency.HERTZ,
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
-        key="electric_power", name="Electric power",
+        key="electric_power", translation_key="electric_power",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
-        key="thermal_power", name="Thermal power",
+        key="thermal_power", translation_key="thermal_power",
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
     ),
     SensorEntityDescription(
-        key="estimated_cop", name="Estimated COP",
+        key="estimated_cop", translation_key="estimated_cop",
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:chart-line",
     ),
