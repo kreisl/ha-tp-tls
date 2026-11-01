@@ -20,7 +20,7 @@ The protocol and register addresses come from Triple Solar's [Modbus API](https:
 
 ## Requirements
 
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) on a computer connected to the heat pump's local network. The project requests Python 3.11 or later; uv can install it if needed.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) on a computer connected to the heat pump's local network. The project requests Python 3.14.2 or later, matching Home Assistant Core 2026.10.4; uv can install it if needed.
 - Access to **My Triple Solar** to enable pairing mode for the first run.
 - Local mDNS traffic (UDP 5353) and connectivity to the heat pump's Modbus TLS port (normally 802). Pairing also uses a temporary HTTPS port advertised via mDNS.
 
@@ -90,12 +90,12 @@ uv run python -m compileall -q custom_components
 
 The command-line demo has been checked with a live TLS read using paired demo certificates. The Home Assistant integration still needs live verification.
 
-For a static type check of both the demo and integration on a Python 3.11 development machine, install Ty and the matching Home Assistant package as **type information only**:
+For a static type check of both the demo and integration, install the matching Home Assistant package as **type information only**:
 
 ```powershell
-python -m pip install ty
-python -m pip install --no-deps --no-compile --ignore-requires-python --target .typecheck-deps homeassistant==2026.10.4 probatio==0.13.0
-ty check --extra-search-path .typecheck-deps --python-version 3.14
+uv sync
+uv pip install --no-deps --target .typecheck-deps homeassistant==2026.10.4 probatio==0.13.0
+uv run ty check --extra-search-path .typecheck-deps
 ```
 
-This does not make Home Assistant runnable on Python 3.11; Home Assistant 2026.10.4 requires Python 3.14.2 or later. The `.typecheck-deps/` directory is excluded from Git.
+The `.typecheck-deps/` directory is excluded from Git. This check does not install Home Assistant's runtime dependencies or exercise the config flow on a live Home Assistant instance.

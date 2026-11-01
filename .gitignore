@@ -1,4 +1,7 @@
 .venv/
+.uv-python/
+.uv-cache/
+.uv-bootstrap.exe
 __pycache__/
 *.py[cod]
 *.egg-info/
