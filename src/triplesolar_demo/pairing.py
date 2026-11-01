@@ -1,7 +1,5 @@
 """One-time CSR exchange with the heat pump's short-lived pairing service."""
 
-from __future__ import annotations
-
 import hashlib
 import ipaddress
 import ssl

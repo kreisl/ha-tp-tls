@@ -1,7 +1,5 @@
 """Set up Triple Solar TLS and pair a new client certificate on Home Assistant."""
 
-from __future__ import annotations
-
 import asyncio
 import ipaddress
 import socket

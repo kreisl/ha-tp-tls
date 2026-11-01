@@ -1,7 +1,5 @@
 """Read-only entities for the Triple Solar PVT heat pump 5."""
 
-from __future__ import annotations
-
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfFrequency, UnitOfPower, UnitOfTemperature

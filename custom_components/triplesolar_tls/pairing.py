@@ -1,7 +1,5 @@
 """One-time pairing with the Triple Solar CSR service."""
 
-from __future__ import annotations
-
 import ssl
 from dataclasses import dataclass
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener

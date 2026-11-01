@@ -1,7 +1,5 @@
 """Discover one heat pump service on the local multicast network."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from threading import Event
 import ipaddress

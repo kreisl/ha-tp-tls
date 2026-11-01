@@ -1,7 +1,5 @@
 """Command line entry point for the local demo."""
 
-from __future__ import annotations
-
 import argparse
 import json
 import sys

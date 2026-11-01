@@ -1,7 +1,5 @@
 """Store one paired device identity in a directory excluded from Git."""
 
-from __future__ import annotations
-
 import os
 from pathlib import Path
 

@@ -4,8 +4,6 @@ The integration only needs function 0x04, so it carries no external Modbus
 dependency. Each poll uses one CA-verified TLS connection and six reads.
 """
 
-from __future__ import annotations
-
 import asyncio
 import ipaddress
 import socket

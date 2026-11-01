@@ -1,7 +1,5 @@
 """Verified TLS connection and individual read-only register requests."""
 
-from __future__ import annotations
-
 import ssl
 from pathlib import Path
 
