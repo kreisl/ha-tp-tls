@@ -8,7 +8,7 @@ import ipaddress
 import socket
 import struct
 
-from zeroconf import ServiceBrowser, ServiceListener, Zeroconf
+from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
 
 class DiscoveryError(RuntimeError):
@@ -35,8 +35,8 @@ class _Listener(ServiceListener):
         hostname = info.server.rstrip(".")
         if self.expected and hostname.lower() != self.expected:
             return
-        addresses = info.parsed_addresses()
-        if not addresses:
+        addresses = info.parsed_addresses(IPVersion.V4Only)
+        if not addresses or not info.port:
             return
         self.service = Service(hostname, addresses[0], info.port)
         self.found.set()

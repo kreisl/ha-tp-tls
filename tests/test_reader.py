@@ -1,9 +1,10 @@
 import unittest
+import ssl
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from triplesolar_demo.reader import REGISTERS, decode, read_once
+from triplesolar_demo.reader import REGISTERS, ReadError, decode, read_once
 
 
 class RegisterDecodingTests(unittest.TestCase):
@@ -35,7 +36,7 @@ class RegisterDecodingTests(unittest.TestCase):
         discovery.return_value = SimpleNamespace(address="192.0.2.10", port=802)
         client = client_class.return_value
         client.connect.return_value = True
-        client.socket = MagicMock()
+        client.socket = MagicMock(spec=ssl.SSLSocket)
         words = [3, 0xFFFF, 370, 515, 1800, 4300]
         client.read_input_registers.side_effect = [
             SimpleNamespace(isError=lambda: False, registers=[word]) for word in words
@@ -49,6 +50,25 @@ class RegisterDecodingTests(unittest.TestCase):
         self.assertEqual(result["estimated_cop"]["value"], 2.39)
         self.assertEqual(client.read_input_registers.call_count, len(REGISTERS))
         self.assertEqual(client.method_calls[-1][0], "close")
+
+    @patch("triplesolar_demo.reader.ModbusTlsClient")
+    @patch("triplesolar_demo.reader._verify_identity")
+    @patch("triplesolar_demo.reader.ssl.SSLContext")
+    @patch("triplesolar_demo.reader.discover")
+    @patch("triplesolar_demo.reader.require_credentials", return_value="hpcb-test.local")
+    def test_read_once_rejects_plain_socket(
+        self, _credentials, discovery, _context, identity, client_class
+    ):
+        discovery.return_value = SimpleNamespace(address="192.0.2.10", port=802)
+        client = client_class.return_value
+        client.connect.return_value = True
+        client.socket = MagicMock()
+
+        with self.assertRaisesRegex(ReadError, "secure socket"):
+            read_once(Path("certs"))
+
+        identity.assert_not_called()
+        client.close.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ class _DiscoveryListener(ServiceListener):
         if info is None or not info.server:
             return
         addresses = info.parsed_addresses(IPVersion.V4Only)
-        if addresses:
+        if addresses and info.port:
             self.services[name] = Service(info.server.rstrip("."), addresses[0], info.port)
 
     def update_service(self, zc: Zeroconf, type_: str, name: str) -> None:
@@ -209,7 +209,11 @@ def estimate_cop(values: dict[str, int | float | str | None]) -> float | None:
     thermal = values.get("thermal_power")
     electric = values.get("electric_power")
     frequency = values.get("compressor_frequency")
-    if not all(isinstance(value, (int, float)) for value in (thermal, electric, frequency)):
+    if (
+        not isinstance(thermal, (int, float))
+        or not isinstance(electric, (int, float))
+        or not isinstance(frequency, (int, float))
+    ):
         return None
     if thermal <= 0 or electric <= 0 or frequency <= 0:
         return None

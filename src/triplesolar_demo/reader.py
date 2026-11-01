@@ -50,7 +50,11 @@ def estimate_cop(result: dict[str, dict[str, object]]) -> float | None:
     thermal = result["thermal_power"]["value"]
     electric = result["electric_power"]["value"]
     frequency = result["compressor_frequency"]["value"]
-    if not all(isinstance(value, (int, float)) for value in (thermal, electric, frequency)):
+    if (
+        not isinstance(thermal, (int, float))
+        or not isinstance(electric, (int, float))
+        or not isinstance(frequency, (int, float))
+    ):
         return None
     if thermal <= 0 or electric <= 0 or frequency <= 0:
         return None
@@ -85,8 +89,8 @@ def read_once(certs_dir: Path, discovery_timeout: float = 10, host: str | None =
     try:
         if not client.connect():
             raise ReadError(f"Could not connect to {service.address}:{service.port}")
-        if client.socket is None:
-            raise ReadError("TLS connection has no socket")
+        if not isinstance(client.socket, ssl.SSLSocket):
+            raise ReadError("TLS connection has no secure socket")
         _verify_identity(client.socket, hostname)
         result: dict[str, dict[str, object]] = {}
         for name, (address, _, _, unit) in REGISTERS.items():

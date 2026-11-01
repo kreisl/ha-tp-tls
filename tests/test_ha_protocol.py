@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "triplesolar_tls" / "protocol.py"
 SPEC = importlib.util.spec_from_file_location("triplesolar_ha_protocol_test", SOURCE)
+assert SPEC is not None and SPEC.loader is not None
 protocol = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = protocol
 SPEC.loader.exec_module(protocol)
@@ -71,6 +72,22 @@ class ProtocolTests(unittest.TestCase):
             info.parsed_addresses.assert_called_once_with(protocol.IPVersion.V4Only)
             event.return_value.wait.assert_called_once_with(0)
             zeroconf.return_value.close.assert_called_once()
+
+    def test_multicast_browse_skips_service_without_port(self):
+        info = MagicMock()
+        info.server = "hpcb-example.local."
+        info.port = None
+        info.parsed_addresses.return_value = ["192.0.2.5"]
+        with (patch.object(protocol, "Zeroconf") as zeroconf,
+              patch.object(protocol, "ServiceBrowser") as browser,
+              patch.object(protocol, "Event")):
+            zeroconf.return_value.get_service_info.return_value = info
+            browser.side_effect = lambda zc, type_, listener: (
+                listener.add_service(zc, type_, "hpcb-example." + type_)
+                or MagicMock()
+            )
+
+            self.assertEqual(protocol.discover_all(timeout=0), [])
 
     def test_direct_discovery_parses_service_port(self):
         service = "_mbap-s._tcp.local"

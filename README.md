@@ -89,3 +89,13 @@ uv run python -m compileall -q custom_components
 ```
 
 The command-line demo has been checked with a live TLS read using paired demo certificates. The Home Assistant integration still needs live verification.
+
+For a static type check of both the demo and integration on a Python 3.11 development machine, install Ty and the matching Home Assistant package as **type information only**:
+
+```powershell
+python -m pip install ty
+python -m pip install --no-deps --no-compile --ignore-requires-python --target .typecheck-deps homeassistant==2026.10.4 probatio==0.13.0
+ty check --extra-search-path .typecheck-deps --python-version 3.14
+```
+
+This does not make Home Assistant runnable on Python 3.11; Home Assistant 2026.10.4 requires Python 3.14.2 or later. The `.typecheck-deps/` directory is excluded from Git.

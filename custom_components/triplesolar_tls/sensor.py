@@ -83,5 +83,6 @@ class TripleSolarSensor(CoordinatorEntity[TripleSolarCoordinator], SensorEntity)
         return super().available and self.coordinator.data.get(self.entity_description.key) is not None
 
     @property
-    def native_value(self) -> int | float | str | None:
+    # Home Assistant caches the base property; coordinator readings must stay dynamic.
+    def native_value(self) -> int | float | str | None:  # ty: ignore[invalid-property-type-override]
         return self.coordinator.data.get(self.entity_description.key)
