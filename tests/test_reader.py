@@ -1,10 +1,10 @@
-import unittest
 import ssl
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from triplesolar_demo.reader import REGISTERS, ReadError, decode, read_once
+from triplesolar_demo.reader import REGISTERS, ReadError, decode, estimate_cop, read_once
 
 
 class RegisterDecodingTests(unittest.TestCase):
@@ -24,6 +24,16 @@ class RegisterDecodingTests(unittest.TestCase):
     def test_bad_register_word_is_rejected(self):
         with self.assertRaises(ValueError):
             decode("electric_power", 0x10000)
+
+    def test_cop_is_reported_only_for_matching_mode(self):
+        result: dict[str, dict[str, object]] = {"heat_pump_state": {"value": "dhw_no_priority"},
+                  "thermal_power": {"value": 2437}, "electric_power": {"value": 502},
+                  "compressor_frequency": {"value": 42.4}}
+        self.assertEqual(estimate_cop(result, "dhw"), 4.85)
+        self.assertIsNone(estimate_cop(result, "heating"))
+        result["heat_pump_state"]["value"] = "heating_no_priority"
+        self.assertIsNone(estimate_cop(result, "dhw"))
+        self.assertEqual(estimate_cop(result, "heating"), 4.85)
 
     @patch("triplesolar_demo.reader.ModbusTlsClient")
     @patch("triplesolar_demo.reader._verify_identity")
@@ -47,6 +57,8 @@ class RegisterDecodingTests(unittest.TestCase):
         self.assertEqual(result["heat_pump_state"]["value"], "heating_priority")
         self.assertIsNone(result["dhw_tank_temperature"]["value"])
         self.assertEqual(result["electric_power"]["value"], 1800)
+        self.assertIsNone(result["estimated_cop_dhw"]["value"])
+        self.assertEqual(result["estimated_cop_heating"]["value"], 2.39)
         self.assertEqual(result["estimated_cop"]["value"], 2.39)
         self.assertEqual(client.read_input_registers.call_count, len(REGISTERS))
         self.assertEqual(client.method_calls[-1][0], "close")

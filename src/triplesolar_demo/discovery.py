@@ -1,10 +1,10 @@
 """Discover one heat pump service on the local multicast network."""
 
-from dataclasses import dataclass
-from threading import Event
 import ipaddress
 import socket
 import struct
+from dataclasses import dataclass
+from threading import Event
 
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
@@ -132,7 +132,7 @@ def discover_at_ip(service_type: str, address: str, timeout: float, expected_hos
         sock.sendto(packet, (address, 5353))
         try:
             response, peer = sock.recvfrom(4096)
-        except socket.timeout as exc:
+        except TimeoutError as exc:
             raise DiscoveryError(f"No {service_type} response from {address}") from exc
     if peer[0] != address:
         raise DiscoveryError("mDNS response came from a different device")

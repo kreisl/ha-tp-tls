@@ -56,17 +56,15 @@ class _DiscoveryListener(ServiceListener):
         self.services.pop(name, None)
 
 
-def discover_all(service_type: str = MODBUS_SERVICE, timeout: float = 4) -> list[Service]:
-    """Browse the local mDNS network for all advertised heat pump services."""
+def discover_all(zc: Zeroconf, service_type: str = MODBUS_SERVICE, timeout: float = 4) -> list[Service]:
+    """Browse for heat pumps using Home Assistant's shared Zeroconf instance."""
     listener = _DiscoveryListener()
-    zc = Zeroconf()
     browser = ServiceBrowser(zc, service_type, listener)
     try:
         Event().wait(timeout)
         return list(listener.services.values())
     finally:
         browser.cancel()
-        zc.close()
 
 
 def _dns_name(packet: bytes, offset: int) -> tuple[str, int]:
@@ -140,7 +138,7 @@ def discover_at_ip(service_type: str, address: str, timeout: float = 3) -> Servi
         sock.sendto(query, (address, 5353))
         try:
             packet, peer = sock.recvfrom(4096)
-        except socket.timeout as exc:
+        except TimeoutError as exc:
             raise ProtocolError(f"No {service_type} reply from {address}") from exc
     if peer[0] != address:
         raise ProtocolError("mDNS reply came from another device")
@@ -195,15 +193,23 @@ async def _read_register(reader: asyncio.StreamReader, writer: asyncio.StreamWri
     if response_id != transaction or protocol != 0 or unit != 1 or not 2 <= length <= 253:
         raise ProtocolError("Invalid Modbus TLS response header")
     pdu = await reader.readexactly(length - 1)
-    if pdu[0] == 0x84 and len(pdu) == 2 and pdu[1] == 2:
-        raise RegisterUnavailable(f"Input register 0x{address:04X} is not implemented")
+    if len(pdu) == 2 and pdu[0] == 0x84:
+        if pdu[1] in (1, 2, 3, 4):
+            raise RegisterUnavailable(
+                f"Input register 0x{address:04X} was rejected with Modbus exception 0x{pdu[1]:02X}"
+            )
+        raise ProtocolError(
+            f"Input register 0x{address:04X} failed with Modbus exception 0x{pdu[1]:02X}"
+        )
     if len(pdu) != 4 or pdu[:2] != b"\x04\x02":
-        raise ProtocolError(f"Invalid Modbus response for input register 0x{address:04X}")
+        raise ProtocolError(f"Invalid Modbus response for input register 0x{address:04X}: PDU {pdu.hex(' ')}")
     return struct.unpack_from("!H", pdu, 2)[0]
 
 
-def estimate_cop(values: dict[str, int | float | str | None]) -> float | None:
-    """Estimate instantaneous heating COP from measured power while running."""
+def estimate_cop(values: dict[str, int | float | str | None], mode: str) -> float | None:
+    """Estimate instantaneous COP only during the requested operating mode."""
+    if values.get("heat_pump_state") not in (f"{mode}_priority", f"{mode}_no_priority"):
+        return None
     thermal = values.get("thermal_power")
     electric = values.get("electric_power")
     frequency = values.get("compressor_frequency")
@@ -216,6 +222,75 @@ def estimate_cop(values: dict[str, int | float | str | None]) -> float | None:
     if thermal <= 0 or electric <= 0 or frequency <= 0:
         return None
     return round(thermal / electric, 2)
+
+
+class CopAccumulator:
+    """Track the ratio of accumulated thermal and electrical power samples."""
+
+    def __init__(self, totals: dict[str, dict[str, float]] | None = None) -> None:
+        self.totals = totals or {
+            "dhw": {"thermal": 0.0, "electric": 0.0},
+            "heating": {"thermal": 0.0, "electric": 0.0},
+        }
+
+        self.previous: tuple[float, dict[str, int | float | str | None]] | None = None
+
+    def observe(self, values: dict[str, int | float | str | None], now: float, interval: float) -> bool:
+        """Integrate the last reading until this poll, skipping long gaps."""
+        previous = self.previous
+        self.previous = (now, values.copy())
+        if previous is None:
+            return False
+        start, sample = previous
+        seconds = now - start
+        if not 0 < seconds <= interval * 2:
+            return False
+        # Existing stored sums use one ten-second sample as their unit.
+        changed = self.add(sample, seconds / 10)
+        watts = sample.get("electric_power")
+        if isinstance(watts, (int, float)) and watts > 0:
+            meter = self.totals.setdefault("all", {"electric": 0.0})
+            meter["electric"] += watts * seconds / 10
+            changed = True
+        return changed
+
+    def energy(self) -> dict[str, float]:
+        """Convert ten-second watt samples into kWh."""
+        result = {"electric_energy": self.totals.get("all", {}).get("electric", 0.0) / 360_000}
+        for kind in ("thermal", "electric"):
+            for mode in ("dhw", "heating"):
+                result[f"{kind}_energy_{mode}"] = self.totals[mode][kind] / 360_000
+            result[f"{kind}_energy_combined"] = (
+                result[f"{kind}_energy_dhw"] + result[f"{kind}_energy_heating"]
+            )
+        return result
+
+    def add(self, values: dict[str, int | float | str | None], weight: float = 1.0) -> bool:
+        """Include a valid sample in its active mode, returning whether it changed totals."""
+        for mode in ("dhw", "heating"):
+            if estimate_cop(values, mode) is not None:
+                thermal = values["thermal_power"]
+                electric = values["electric_power"]
+                assert isinstance(thermal, (int, float))
+                assert isinstance(electric, (int, float))
+                self.totals[mode]["thermal"] += thermal * weight
+                self.totals[mode]["electric"] += electric * weight
+                return True
+        return False
+
+    def values(self) -> dict[str, float | None]:
+        """Return mode averages and the weighted combined average."""
+        def ratio(thermal: float, electric: float) -> float | None:
+            return round(thermal / electric, 2) if electric > 0 else None
+
+        dhw = self.totals["dhw"]
+        heating = self.totals["heating"]
+        return {
+            "estimated_cop_dhw": ratio(dhw["thermal"], dhw["electric"]),
+            "estimated_cop_heating": ratio(heating["thermal"], heating["electric"]),
+            "estimated_cop": ratio(dhw["thermal"] + heating["thermal"],
+                                   dhw["electric"] + heating["electric"]),
+        }
 
 
 async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLContext) -> dict[str, int | float | str | None]:
@@ -233,7 +308,6 @@ async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLCon
                     values[name] = None
                     continue
                 values[name] = None if name != "heat_pump_state" and raw == 0xFFFF else decode(name, raw)
-            values["estimated_cop"] = estimate_cop(values)
             return values
         finally:
             writer.close()

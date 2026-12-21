@@ -1,6 +1,6 @@
 # Triple Solar TLS for Home Assistant (unofficial)
 
-An unofficial, read-only Home Assistant custom integration for the Triple Solar PVT heat pump 5. It connects locally over Modbus TLS, reads six input registers, and calculates an estimated COP. It does not write heat pump settings and is not affiliated with or supported by Triple Solar. A separate command-line demo is included for development.
+An unofficial, read-only Home Assistant custom integration for the Triple Solar PVT heat pump 5. It connects locally over Modbus TLS, reads six input registers, and calculates estimated COP values for hot water and heating operation. It does not write heat pump settings and is not affiliated with or supported by Triple Solar. A separate command-line demo is included for development.
 
 ## Install with HACS
 
@@ -8,7 +8,11 @@ After this repository is published on GitHub, add its URL to HACS as a custom **
 
 Home Assistant Core 2026.10.4 or later is required. Home Assistant must reach the heat pump on its local network. Its setup flow browses advertised heat pumps; if none appears, enter the heat pump's IPv4 address. Enable Modbus TLS pairing mode in My Triple Solar when prompted and submit within one minute. Home Assistant creates its own client certificate. The Windows demo's `certs/` directory is not copied to Home Assistant.
 
-The integration creates seven sensors: operating state, hot water tank temperature, heating supply temperature, compressor frequency, electrical power, thermal power, and estimated COP. It polls every 10 seconds and marks unavailable readings accordingly. Estimated COP has no unit and is unavailable when the compressor is stopped, thermal power is zero or negative, or electrical power is zero. Values are from the first heat pump module; Duo setups need additional module registers.
+The integration polls every 10 seconds and exposes 16 sensors covering operating state, two temperatures, compressor frequency, two power readings, three average COP values and seven estimated energy totals in kWh.
+
+Use **Electricity consumed (all modes)** for Home Assistant's Energy dashboard. It includes positive power during standby and cooling and starts at installation of this feature. The other six counters track electricity and delivered heat for hot water, heating and both combined. Avoid adding overlapping counters together.
+
+Each COP divides delivered heat by electricity for the same mode, counting only priority or no-priority operation with positive compressor frequency and positive readings for both powers. Each reading applies until the next successful poll. Failed reads and gaps over 20 seconds break the interval. COP becomes available after the first valid interval. Totals persist across restarts. Earlier COP sums are converted assuming 10 seconds per sample. Only the first heat pump module is covered.
 
 Triple Solar documents a 30-second communication timeout when heating or cooling is set to Modbus control. Normal polling provides a margin, but a Home Assistant or network outage can still trigger the timeout. Heatcurve mode should not depend on that timeout. The root CA, client certificate, and private key are stored in Home Assistant's config entry data; protect backups containing that data. Pairing initially trusts the device's self-signed HTTPS service on the selected local IP, so pair only on a trusted LAN.
 
@@ -44,7 +48,7 @@ Then read one snapshot:
 uv run triplesolar-demo read
 ```
 
-The output is JSON with operating state, hot water tank and heating supply temperatures, compressor frequency, electrical power, thermal power, and estimated COP. Thermal power can be negative while cooling. Estimated COP is the instantaneous heating ratio of thermal power to electrical power; it is `null` while cooling, idle, or when a required measurement is unavailable. An optional register that is unavailable appears with a `null` value and an error label. These values are from the first heat pump module; a Duo setup needs additional module registers.
+The output is JSON with operating state, hot water tank and heating supply temperatures, compressor frequency, electrical power, thermal power, `estimated_cop_dhw`, `estimated_cop_heating`, and combined `estimated_cop`. Thermal power can be negative while cooling. The command-line demo reads a single snapshot, so its COP values are instantaneous and `null` outside their matching operating states. The Home Assistant COP sensors maintain the running aggregates described above. An optional register that is unavailable appears with a `null` value and an error label. These values are from the first heat pump module; a Duo setup needs additional module registers.
 
 If multicast discovery fails but you know the heat pump's IPv4 address, use `--host` before the command. This queries only that device for its advertised pairing or Modbus TLS service and port:
 

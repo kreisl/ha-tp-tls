@@ -2,20 +2,30 @@
 
 import asyncio
 import ipaddress
-import socket
+import logging
 import ssl
 from urllib.error import HTTPError, URLError
 
 import probatio
 from cryptography import x509
-
 from homeassistant import config_entries
-from homeassistant.const import CONF_HOST
+from homeassistant.components.zeroconf import async_get_instance
 from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.const import CONF_HOST
 
 from .const import CONF_CA, CONF_CERT, CONF_HOSTNAME, CONF_KEY, CONF_PORT, DOMAIN
 from .pairing import Credentials, pair_at_ip
-from .protocol import MODBUS_SERVICE, ProtocolError, Service, discover_all, discover_at_ip, make_ssl_context, read_snapshot
+from .protocol import (
+    MODBUS_SERVICE,
+    ProtocolError,
+    Service,
+    discover_all,
+    discover_at_ip,
+    make_ssl_context,
+    read_snapshot,
+)
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -35,7 +45,8 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is None:
             try:
-                services = await self.hass.async_add_executor_job(discover_all)
+                zc = await async_get_instance(self.hass)
+                services = await self.hass.async_add_executor_job(discover_all, zc)
             except OSError:
                 services = []
             self._discovered = {service.hostname: service for service in services}
@@ -87,7 +98,8 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     self._credentials = await self.hass.async_add_executor_job(
                         pair_at_ip, self._host, self._hostname
                     )
-                except (OSError, HTTPError, URLError, socket.timeout, ProtocolError, ValueError, x509.ExtensionNotFound):
+                except (TimeoutError, OSError, HTTPError, URLError, ProtocolError, ValueError, x509.ExtensionNotFound):
+                    _LOGGER.exception("Pairing with Triple Solar at %s failed", self._host)
                     errors["base"] = "cannot_pair"
 
             if self._credentials is not None:
@@ -101,6 +113,11 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     )
                     await read_snapshot(self._host, self._hostname, self._port, context)
                 except (OSError, ssl.SSLError, TimeoutError, asyncio.IncompleteReadError, ProtocolError):
+                    _LOGGER.exception(
+                        "Secure status read from Triple Solar at %s:%s failed",
+                        self._host,
+                        self._port,
+                    )
                     errors["base"] = "cannot_read"
                 else:
                     return self.async_create_entry(

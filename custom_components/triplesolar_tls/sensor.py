@@ -1,8 +1,18 @@
 """Read-only entities for the Triple Solar PVT heat pump 5."""
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfFrequency, UnitOfPower, UnitOfTemperature
+from homeassistant.const import (
+    UnitOfEnergy,
+    UnitOfFrequency,
+    UnitOfPower,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -11,8 +21,25 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import TripleSolarCoordinator
 from .const import CONF_HOSTNAME, DOMAIN
 
-
 SENSORS = (
+    *(
+        SensorEntityDescription(
+            key=key, translation_key=key,
+            device_class=SensorDeviceClass.ENERGY,
+            native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+            state_class=SensorStateClass.TOTAL_INCREASING,
+            suggested_display_precision=3,
+        )
+        for key in (
+            "electric_energy",
+            "electric_energy_dhw",
+            "electric_energy_heating",
+            "electric_energy_combined",
+            "thermal_energy_dhw",
+            "thermal_energy_heating",
+            "thermal_energy_combined",
+        )
+    ),
     SensorEntityDescription(key="heat_pump_state", translation_key="heat_pump_state", icon="mdi:heat-pump"),
     SensorEntityDescription(
         key="dhw_tank_temperature", translation_key="dhw_tank_temperature",
@@ -43,6 +70,16 @@ SENSORS = (
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="estimated_cop_dhw", translation_key="estimated_cop_dhw",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:chart-line",
+    ),
+    SensorEntityDescription(
+        key="estimated_cop_heating", translation_key="estimated_cop_heating",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:chart-line",
     ),
     SensorEntityDescription(
         key="estimated_cop", translation_key="estimated_cop",

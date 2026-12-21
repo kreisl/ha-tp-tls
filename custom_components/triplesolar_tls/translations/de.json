@@ -49,7 +49,16 @@
       "compressor_frequency": {"name": "Verdichterfrequenz"},
       "electric_power": {"name": "Elektrische Leistung"},
       "thermal_power": {"name": "Thermische Leistung"},
-      "estimated_cop": {"name": "Geschätzte Leistungszahl (COP)"}
+      "electric_energy": {"name": "Stromverbrauch (alle Betriebsarten)"},
+      "electric_energy_dhw": {"name": "Stromverbrauch (Warmwasser)"},
+      "electric_energy_heating": {"name": "Stromverbrauch (Heizung)"},
+      "electric_energy_combined": {"name": "Stromverbrauch (Heizung und Warmwasser)"},
+      "thermal_energy_dhw": {"name": "Wärmeertrag (Warmwasser)"},
+      "thermal_energy_heating": {"name": "Wärmeertrag (Heizung)"},
+      "thermal_energy_combined": {"name": "Wärmeertrag (Heizung und Warmwasser)"},
+      "estimated_cop_dhw": {"name": "Durchschnittlicher Warmwasser-COP"},
+      "estimated_cop_heating": {"name": "Durchschnittlicher Heizungs-COP"},
+      "estimated_cop": {"name": "Durchschnittlicher COP"}
     }
   }
 }

@@ -8,10 +8,19 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_CA, CONF_CERT, CONF_HOSTNAME, CONF_KEY, CONF_PORT, DOMAIN, POLL_INTERVAL
-from .protocol import ProtocolError, make_ssl_context, read_snapshot
+from .const import (
+    CONF_CA,
+    CONF_CERT,
+    CONF_HOSTNAME,
+    CONF_KEY,
+    CONF_PORT,
+    DOMAIN,
+    POLL_INTERVAL,
+)
+from .protocol import CopAccumulator, ProtocolError, make_ssl_context, read_snapshot
 
 LOGGER = logging.getLogger(__name__)
 PLATFORMS = ["sensor"]
@@ -30,16 +39,30 @@ class TripleSolarCoordinator(DataUpdateCoordinator[dict[str, int | float | str |
         )
         self.entry = entry
         self.context = context
+        self.cop_store = Store[dict[str, dict[str, float]]](hass, 1, f"{DOMAIN}_cop_{entry.entry_id}")
+        self.cop = CopAccumulator()
+        self.save_pending = False
+
+    def _saved_totals(self) -> dict[str, dict[str, float]]:
+        self.save_pending = False
+        return self.cop.totals
 
     async def _async_update_data(self) -> dict[str, int | float | str | None]:
         try:
-            return await read_snapshot(
+            values = await read_snapshot(
                 self.entry.data[CONF_HOST],
                 self.entry.data[CONF_HOSTNAME],
                 self.entry.data[CONF_PORT],
                 self.context,
             )
+            if self.cop.observe(values, self.hass.loop.time(), POLL_INTERVAL.total_seconds()) and not self.save_pending:
+                self.save_pending = True
+                self.cop_store.async_delay_save(self._saved_totals, 60)
+            values.update(self.cop.energy())
+            values.update(self.cop.values())
+            return values
         except (OSError, TimeoutError, asyncio.IncompleteReadError, ProtocolError) as exc:
+            self.cop.previous = None
             raise UpdateFailed(f"Cannot read Triple Solar heat pump: {exc}") from exc
 
 
@@ -56,6 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryNotReady(f"Cannot load Triple Solar TLS credentials: {exc}") from exc
 
     coordinator = TripleSolarCoordinator(hass, entry, context)
+    coordinator.cop = CopAccumulator(await coordinator.cop_store.async_load())
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -65,6 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload sensors and release the coordinator."""
     if await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
+        coordinator = hass.data[DOMAIN].pop(entry.entry_id)
+        await coordinator.cop_store.async_save(coordinator.cop.totals)
         return True
     return False

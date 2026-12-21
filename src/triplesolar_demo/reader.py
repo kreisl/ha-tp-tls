@@ -43,8 +43,10 @@ def decode(name: str, raw: int) -> int | float | str:
     return round(value * scale, 1) if scale != 1 else value
 
 
-def estimate_cop(result: dict[str, dict[str, object]]) -> float | None:
-    """Estimate instantaneous heating COP from measured power while running."""
+def estimate_cop(result: dict[str, dict[str, object]], mode: str) -> float | None:
+    """Estimate instantaneous COP only during the requested operating mode."""
+    if result["heat_pump_state"]["value"] not in (f"{mode}_priority", f"{mode}_no_priority"):
+        return None
     thermal = result["thermal_power"]["value"]
     electric = result["electric_power"]["value"]
     frequency = result["compressor_frequency"]["value"]
@@ -103,7 +105,12 @@ def read_once(certs_dir: Path, discovery_timeout: float = 10, host: str | None =
                 result[name] = {"value": None, "unit": unit, "error": "register not implemented"}
                 continue
             result[name] = {"value": decode(name, raw), "unit": unit}
-        result["estimated_cop"] = {"value": estimate_cop(result), "unit": None}
+        result["estimated_cop_dhw"] = {"value": estimate_cop(result, "dhw"), "unit": None}
+        result["estimated_cop_heating"] = {"value": estimate_cop(result, "heating"), "unit": None}
+        result["estimated_cop"] = {
+            "value": result["estimated_cop_dhw"]["value"] or result["estimated_cop_heating"]["value"],
+            "unit": None,
+        }
         return result
     finally:
         client.close()

@@ -1,12 +1,11 @@
 """Offline checks for the HACS integration's self-contained wire reader."""
 
 import importlib.util
-from pathlib import Path
 import struct
 import sys
 import unittest
-from unittest.mock import MagicMock, patch
-
+from pathlib import Path
+from unittest.mock import ANY, MagicMock, patch
 
 SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "triplesolar_tls" / "protocol.py"
 SPEC = importlib.util.spec_from_file_location("triplesolar_ha_protocol_test", SOURCE)
@@ -57,37 +56,40 @@ class ProtocolTests(unittest.TestCase):
         info.server = "hpcb-example.local."
         info.port = 802
         info.parsed_addresses.return_value = ["192.0.2.5"]
-        with (patch.object(protocol, "Zeroconf") as zeroconf,
-              patch.object(protocol, "ServiceBrowser") as browser,
+        zeroconf = MagicMock()
+        with (patch.object(protocol, "ServiceBrowser") as browser,
               patch.object(protocol, "Event") as event):
-            zeroconf.return_value.get_service_info.return_value = info
+            zeroconf.get_service_info.return_value = info
+            browser_instance = MagicMock()
             browser.side_effect = lambda zc, type_, listener: (
                 listener.add_service(zc, type_, "hpcb-example." + type_)
-                or MagicMock()
+                or browser_instance
             )
 
-            services = protocol.discover_all(timeout=0)
+            services = protocol.discover_all(zeroconf, timeout=0)
 
             self.assertEqual(services, [protocol.Service("hpcb-example.local", "192.0.2.5", 802)])
             info.parsed_addresses.assert_called_once_with(protocol.IPVersion.V4Only)
             event.return_value.wait.assert_called_once_with(0)
-            zeroconf.return_value.close.assert_called_once()
+            browser.assert_called_once_with(zeroconf, protocol.MODBUS_SERVICE, ANY)
+            browser_instance.cancel.assert_called_once()
+            zeroconf.close.assert_not_called()
 
     def test_multicast_browse_skips_service_without_port(self):
         info = MagicMock()
         info.server = "hpcb-example.local."
         info.port = None
         info.parsed_addresses.return_value = ["192.0.2.5"]
-        with (patch.object(protocol, "Zeroconf") as zeroconf,
-              patch.object(protocol, "ServiceBrowser") as browser,
+        zeroconf = MagicMock()
+        with (patch.object(protocol, "ServiceBrowser") as browser,
               patch.object(protocol, "Event")):
-            zeroconf.return_value.get_service_info.return_value = info
+            zeroconf.get_service_info.return_value = info
             browser.side_effect = lambda zc, type_, listener: (
                 listener.add_service(zc, type_, "hpcb-example." + type_)
                 or MagicMock()
             )
 
-            self.assertEqual(protocol.discover_all(timeout=0), [])
+            self.assertEqual(protocol.discover_all(zeroconf, timeout=0), [])
 
     def test_direct_discovery_parses_service_port(self):
         service = "_mbap-s._tcp.local"
@@ -116,12 +118,39 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaises(protocol.RegisterUnavailable):
             run_immediate(protocol._read_register(reader, FakeWriter(), 0x0025, 7))
 
+    def test_other_unsupported_request_exceptions_are_optional_register_errors(self):
+        for code in (1, 3, 4):
+            with self.subTest(code=code):
+                reader = FakeReader(struct.pack("!HHHB", 7, 0, 3, 1) + bytes((0x84, code)))
+                with self.assertRaisesRegex(protocol.RegisterUnavailable, f"exception 0x{code:02X}"):
+                    run_immediate(protocol._read_register(reader, FakeWriter(), 0x0045, 7))
+
+    def test_busy_exception_remains_an_error(self):
+        reader = FakeReader(struct.pack("!HHHB", 7, 0, 3, 1) + b"\x84\x06")
+        with self.assertRaisesRegex(protocol.ProtocolError, "exception 0x06"):
+            run_immediate(protocol._read_register(reader, FakeWriter(), 0x0045, 7))
+
+    def test_invalid_reply_includes_pdu_for_diagnosis(self):
+        reader = FakeReader(struct.pack("!HHHB", 7, 0, 3, 1) + b"\x04\x00")
+        with self.assertRaisesRegex(protocol.ProtocolError, "PDU 04 00"):
+            run_immediate(protocol._read_register(reader, FakeWriter(), 0x0045, 7))
+
     def test_signed_cooling_power(self):
         self.assertEqual(protocol.decode("thermal_power", 0xFC18), -1000)
 
-    def test_estimated_cop_only_while_heating(self):
-        values = {"thermal_power": 2437, "electric_power": 502, "compressor_frequency": 42.4}
-        self.assertEqual(protocol.estimate_cop(values), 4.85)
+    def test_estimated_cop_follows_operating_mode(self):
+        values = {"heat_pump_state": "dhw_priority", "thermal_power": 2437,
+                  "electric_power": 502, "compressor_frequency": 42.4}
+        for mode in ("dhw", "heating"):
+            for priority in ("priority", "no_priority"):
+                with self.subTest(mode=mode, priority=priority):
+                    active = values | {"heat_pump_state": f"{mode}_{priority}"}
+                    self.assertEqual(protocol.estimate_cop(active, mode), 4.85)
+                    self.assertIsNone(protocol.estimate_cop(active, "heating" if mode == "dhw" else "dhw"))
+        for state in ("off", "cooling_priority", "dhw_handover", "heating_handover", "program_active"):
+            with self.subTest(state=state):
+                self.assertIsNone(protocol.estimate_cop(values | {"heat_pump_state": state}, "dhw"))
+                self.assertIsNone(protocol.estimate_cop(values | {"heat_pump_state": state}, "heating"))
         for overrides in (
             {"thermal_power": -1000},
             {"electric_power": 0},
@@ -129,7 +158,46 @@ class ProtocolTests(unittest.TestCase):
             {"thermal_power": None},
         ):
             with self.subTest(overrides=overrides):
-                self.assertIsNone(protocol.estimate_cop(values | overrides))
+                self.assertIsNone(protocol.estimate_cop(values | overrides, "dhw"))
+
+    def test_energy_tracks_elapsed_time_and_excludes_gaps(self):
+        cop = protocol.CopAccumulator()
+        hot = {"heat_pump_state": "dhw_priority", "electric_power": 1000,
+               "thermal_power": 4000, "compressor_frequency": 40}
+        heat = hot | {"heat_pump_state": "heating_priority", "thermal_power": 2000}
+        idle = {"electric_power": 100}
+        self.assertFalse(cop.observe(hot, 0, 10))
+        self.assertTrue(cop.observe(heat, 12, 10))
+        self.assertTrue(cop.observe(idle, 20, 10))
+        self.assertTrue(cop.observe(idle, 30, 10))
+        self.assertFalse(cop.observe(hot, 90, 10))
+        energy = cop.energy()
+        self.assertAlmostEqual(energy["electric_energy"], 21 / 3600)
+        self.assertAlmostEqual(energy["electric_energy_combined"], 20 / 3600)
+        self.assertAlmostEqual(energy["thermal_energy_dhw"], 48 / 3600)
+        self.assertAlmostEqual(energy["thermal_energy_heating"], 16 / 3600)
+        self.assertEqual(cop.values()["estimated_cop"], 3.2)
+        restored = protocol.CopAccumulator(cop.totals)
+        self.assertFalse(restored.observe(hot, 100, 10))
+        self.assertEqual(restored.energy(), energy)
+
+    def test_cop_accumulator_retains_mode_averages_and_weights_combined_value(self):
+        cop = protocol.CopAccumulator()
+        dhw = {"heat_pump_state": "dhw_priority", "thermal_power": 4000,
+               "electric_power": 1000, "compressor_frequency": 40}
+        heating = dhw | {"heat_pump_state": "heating_no_priority",
+                         "thermal_power": 2000, "electric_power": 1000}
+        self.assertEqual(cop.values(), {"estimated_cop_dhw": None,
+                                        "estimated_cop_heating": None, "estimated_cop": None})
+        self.assertTrue(cop.add(dhw))
+        self.assertEqual(cop.values()["estimated_cop_dhw"], 4.0)
+        self.assertTrue(cop.add(heating))
+        self.assertEqual(cop.values(), {"estimated_cop_dhw": 4.0,
+                                        "estimated_cop_heating": 2.0, "estimated_cop": 3.0})
+        self.assertFalse(cop.add(dhw | {"heat_pump_state": "off"}))
+        self.assertFalse(cop.add(dhw | {"electric_power": None}))
+        self.assertEqual(cop.values()["estimated_cop"], 3.0)
+        self.assertEqual(protocol.CopAccumulator(cop.totals).values(), cop.values())
 
 
 if __name__ == "__main__":

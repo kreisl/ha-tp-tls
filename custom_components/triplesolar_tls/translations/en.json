@@ -44,7 +44,16 @@
       "compressor_frequency": {"name": "Compressor frequency"},
       "electric_power": {"name": "Electric power"},
       "thermal_power": {"name": "Thermal power"},
-      "estimated_cop": {"name": "Estimated COP"}
+      "electric_energy": {"name": "Electricity consumed (all modes)"},
+      "electric_energy_dhw": {"name": "Electricity (hot water)"},
+      "electric_energy_heating": {"name": "Electricity (heating)"},
+      "electric_energy_combined": {"name": "Electricity (heating and hot water)"},
+      "thermal_energy_dhw": {"name": "Heat delivered (hot water)"},
+      "thermal_energy_heating": {"name": "Heat delivered (heating)"},
+      "thermal_energy_combined": {"name": "Heat delivered (heating and hot water)"},
+      "estimated_cop_dhw": {"name": "Average hot water COP"},
+      "estimated_cop_heating": {"name": "Average heating COP"},
+      "estimated_cop": {"name": "Average COP"}
     }
   }
 }
