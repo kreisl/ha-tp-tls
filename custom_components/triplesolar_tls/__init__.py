@@ -16,11 +16,18 @@ from .const import (
     CONF_CERT,
     CONF_HOSTNAME,
     CONF_KEY,
+    CONF_MAX_GAP,
     CONF_PORT,
     DOMAIN,
     POLL_INTERVAL,
 )
-from .protocol import CopAccumulator, ProtocolError, make_ssl_context, read_snapshot
+from .protocol import (
+    DEFAULT_MAX_GAP,
+    CopAccumulator,
+    ProtocolError,
+    make_ssl_context,
+    poll_snapshot,
+)
 
 LOGGER = logging.getLogger(__name__)
 PLATFORMS = ["sensor"]
@@ -49,21 +56,27 @@ class TripleSolarCoordinator(DataUpdateCoordinator[dict[str, int | float | str |
 
     async def _async_update_data(self) -> dict[str, int | float | str | None]:
         try:
-            values = await read_snapshot(
+            values = await poll_snapshot(
                 self.entry.data[CONF_HOST],
                 self.entry.data[CONF_HOSTNAME],
                 self.entry.data[CONF_PORT],
                 self.context,
             )
-            if self.cop.observe(values, self.hass.loop.time(), POLL_INTERVAL.total_seconds()) and not self.save_pending:
-                self.save_pending = True
-                self.cop_store.async_delay_save(self._saved_totals, 60)
-            values.update(self.cop.energy())
-            values.update(self.cop.values())
-            return values
-        except (OSError, TimeoutError, asyncio.IncompleteReadError, ProtocolError) as exc:
-            self.cop.previous = None
+        except (OSError, asyncio.IncompleteReadError, ProtocolError) as exc:
+            self.cop.missed += 1
             raise UpdateFailed(f"Cannot read Triple Solar heat pump: {exc}") from exc
+
+        changed = self.cop.observe(
+            values, self.hass.loop.time(), POLL_INTERVAL.total_seconds(),
+            self.entry.options.get(CONF_MAX_GAP, DEFAULT_MAX_GAP),
+        )
+        if changed and not self.save_pending:
+            self.save_pending = True
+            self.cop_store.async_delay_save(self._saved_totals, 60)
+        values.update(self.cop.energy())
+        values.update(self.cop.values())
+        values.update(self.cop.diagnostics())
+        return values
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

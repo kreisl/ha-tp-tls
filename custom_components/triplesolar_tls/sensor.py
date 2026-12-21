@@ -8,6 +8,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
+    EntityCategory,
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
@@ -22,6 +23,17 @@ from . import TripleSolarCoordinator
 from .const import CONF_HOSTNAME, DOMAIN
 
 SENSORS = (
+    *(
+        SensorEntityDescription(
+            key=key, translation_key=key, entity_category=EntityCategory.DIAGNOSTIC,
+            native_unit_of_measurement=unit,
+        )
+        for key, unit in (
+            ("missed_readings", None),
+            ("estimated_duration", "s"),
+            ("data_coverage", "%"),
+        )
+    ),
     *(
         SensorEntityDescription(
             key=key, translation_key=key,

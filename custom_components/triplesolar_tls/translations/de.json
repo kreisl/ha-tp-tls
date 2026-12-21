@@ -25,8 +25,16 @@
       "already_configured": "Diese WÃ¤rmepumpe ist bereits eingerichtet."
     }
   },
+  "options": {
+    "step": {
+      "init": {"data": {"max_gap": "Maximale Lücke (Sekunden)"}}
+    }
+  },
   "entity": {
     "sensor": {
+      "missed_readings": {"name": "Verpasste Messungen"},
+      "estimated_duration": {"name": "Interpolierte Dauer"},
+      "data_coverage": {"name": "Datenabdeckung"},
       "heat_pump_state": {
         "name": "Betriebszustand",
         "state": {

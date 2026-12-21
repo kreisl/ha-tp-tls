@@ -50,7 +50,52 @@ def run_immediate(coroutine):
     raise AssertionError("Fake I/O unexpectedly suspended")
 
 
+class PollTests(unittest.IsolatedAsyncioTestCase):
+    async def test_retry_once(self):
+        for result in ({"electric_power": 100}, protocol.ProtocolError("failed")):
+            with (
+                patch.object(protocol, "read_snapshot", side_effect=[TimeoutError(), result]) as read,
+                patch.object(protocol.asyncio, "sleep") as sleep,
+            ):
+                if isinstance(result, Exception):
+                    with self.assertRaises(protocol.ProtocolError):
+                        await protocol.poll_snapshot("host", "name", 502, MagicMock())
+                else:
+                    self.assertEqual(await protocol.poll_snapshot("host", "name", 502, MagicMock()), result)
+                sleep.assert_awaited_once_with(2)
+                self.assertEqual(read.await_count, 2)
+
+
 class ProtocolTests(unittest.TestCase):
+    def test_gap_boundaries_and_coverage(self):
+        cop = protocol.CopAccumulator()
+        first = {"heat_pump_state": "dhw_priority", "electric_power": 1000,
+                 "thermal_power": 4000, "compressor_frequency": 40}
+        last = first | {"electric_power": 2000, "thermal_power": 6000}
+        cop.observe(first, 0, 10)
+        self.assertTrue(cop.observe(last, 20, 10))
+        self.assertTrue(cop.observe(first, 80, 10))
+        self.assertAlmostEqual(cop.energy()["electric_energy"], 110 / 3600)
+        self.assertAlmostEqual(cop.energy()["thermal_energy_dhw"], 380 / 3600)
+        self.assertEqual(cop.values()["estimated_cop"], 3.45)
+        self.assertFalse(cop.observe(last, 141, 10))
+        self.assertFalse(cop.observe(first, 172, 10, max_gap=30))
+        self.assertEqual(cop.diagnostics()["estimated_duration"], 60)
+        self.assertEqual(cop.diagnostics()["data_coverage"], round(8000 / 172, 2))
+
+    def test_incompatible_gap_restarts_from_latest_sample(self):
+        hot = {"heat_pump_state": "dhw_priority", "electric_power": 1000,
+               "thermal_power": 4000, "compressor_frequency": 40}
+        for change in ({"heat_pump_state": "heating_priority"}, {"compressor_frequency": 0},
+                       {"thermal_power": None}, {"compressor_frequency": None}):
+            cop = protocol.CopAccumulator()
+            cop.observe(hot, 0, 10)
+            self.assertFalse(cop.observe(hot | change, 30, 10))
+            self.assertTrue(cop.observe(hot, 40, 10))
+            self.assertAlmostEqual(cop.energy()["electric_energy"], 10 / 3600)
+            self.assertEqual(cop.diagnostics()["data_coverage"], 25)
+
+
     def test_multicast_browse_collects_advertised_devices(self):
         info = MagicMock()
         info.server = "hpcb-example.local."

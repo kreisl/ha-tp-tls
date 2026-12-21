@@ -18,7 +18,11 @@ Pair only on a trusted LAN. Initial pairing trusts the device’s self-signed ce
 
 ## Sensors
 
-Home Assistant reads operating state, temperatures, compressor frequency and power every 10 seconds. Energy estimates persist across restarts. Failed reads and gaps over 20 seconds break the calculation interval.
+Home Assistant reads operating state, temperatures, compressor frequency and power every 10 seconds. Energy estimates persist across restarts. A failed poll retries once after 2 seconds. If both attempts fail, sensors become unavailable until the next successful poll. The last successful reading supplies power for intervals up to 20 seconds.
+
+For longer intervals up to 60 seconds, the integration averages the two endpoint powers when the operating state and compressor running status match and the required readings are valid. Changes between samples can go undetected. Longer or incompatible intervals are skipped. Restarting starts a fresh interval. In the integration options, choose a maximum gap from 20 to 120 seconds. Select 20 to disable interpolation.
+
+Diagnostics reset on integration reload or restart. Missed readings counts polls where both attempts failed. Interpolated duration counts seconds estimated across longer gaps. Data coverage is the percentage of time between the first and latest successful polls included in electrical energy calculations, including interpolation.
 
 For the Energy dashboard, use **Electricity consumed (all modes)**. It includes standby and cooling. Adding mode-specific electricity totals would double-count usage.
 

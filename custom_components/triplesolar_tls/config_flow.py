@@ -12,10 +12,20 @@ from homeassistant import config_entries
 from homeassistant.components.zeroconf import async_get_instance
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_HOST
+from homeassistant.core import callback
 
-from .const import CONF_CA, CONF_CERT, CONF_HOSTNAME, CONF_KEY, CONF_PORT, DOMAIN
+from .const import (
+    CONF_CA,
+    CONF_CERT,
+    CONF_HOSTNAME,
+    CONF_KEY,
+    CONF_MAX_GAP,
+    CONF_PORT,
+    DOMAIN,
+)
 from .pairing import Credentials, pair_at_ip
 from .protocol import (
+    DEFAULT_MAX_GAP,
     MODBUS_SERVICE,
     ProtocolError,
     Service,
@@ -32,6 +42,11 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create one read-only integration entry per heat pump."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> config_entries.OptionsFlow:
+        return TripleSolarOptionsFlow()
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -133,3 +148,18 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     )
 
         return self.async_show_form(step_id="pair", errors=errors)
+
+
+class TripleSolarOptionsFlow(config_entries.OptionsFlow):
+    """Adjust how long an interruption can be bridged."""
+
+    async def async_step_init(self, user_input=None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data={CONF_MAX_GAP: int(user_input[CONF_MAX_GAP])})
+        current = self.config_entry.options.get(CONF_MAX_GAP, DEFAULT_MAX_GAP)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=probatio.Schema({
+                probatio.Required(CONF_MAX_GAP, default=str(current)): probatio.In(["20", "30", "45", "60", "90", "120"]),
+            }),
+        )

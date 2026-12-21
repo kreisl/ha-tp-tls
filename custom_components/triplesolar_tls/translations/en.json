@@ -20,8 +20,16 @@
     },
     "abort": {"already_configured": "This heat pump is already configured."}
   },
+  "options": {
+    "step": {
+      "init": {"data": {"max_gap": "Maximum gap (seconds)"}}
+    }
+  },
   "entity": {
     "sensor": {
+      "missed_readings": {"name": "Missed readings"},
+      "estimated_duration": {"name": "Interpolated duration"},
+      "data_coverage": {"name": "Data coverage"},
       "heat_pump_state": {
         "name": "Operating state",
         "state": {

@@ -16,6 +16,7 @@ from threading import Event
 
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
+DEFAULT_MAX_GAP = 60
 MODBUS_SERVICE = "_mbap-s._tcp.local."
 PAIRING_SERVICE = "_ts-csr._tcp.local."
 
@@ -235,16 +236,60 @@ class CopAccumulator:
 
         self.previous: tuple[float, dict[str, int | float | str | None]] | None = None
 
-    def observe(self, values: dict[str, int | float | str | None], now: float, interval: float) -> bool:
-        """Integrate the last reading until this poll, skipping long gaps."""
+        self.elapsed = 0.0
+        self.covered = 0.0
+        self.estimated = 0.0
+        self.missed = 0
+
+    def diagnostics(self) -> dict[str, float | None]:
+        """Report session coverage between successful polls."""
+        return {
+            "missed_readings": self.missed,
+            "estimated_duration": round(self.estimated, 1),
+            "data_coverage": round(100 * self.covered / self.elapsed, 2) if self.elapsed else None,
+        }
+
+    def observe(
+        self, values: dict[str, int | float | str | None], now: float,
+        interval: float, max_gap: float = DEFAULT_MAX_GAP,
+    ) -> bool:
+        """Hold the last reading for short intervals and average compatible endpoints across gaps."""
         previous = self.previous
         self.previous = (now, values.copy())
         if previous is None:
             return False
         start, sample = previous
         seconds = now - start
-        if not 0 < seconds <= interval * 2:
+        if seconds <= 0:
             return False
+        self.elapsed += seconds
+        if seconds > max_gap or not isinstance(sample.get("electric_power"), (int, float)):
+            return False
+        if seconds > interval * 2:
+            state = sample.get("heat_pump_state")
+            before = sample.get("compressor_frequency")
+            after = values.get("compressor_frequency")
+            if (
+                state not in ("dhw_priority", "dhw_no_priority", "heating_priority", "heating_no_priority",
+                              "cooling_priority", "cooling_no_priority", "off")
+                or state != values.get("heat_pump_state")
+                or not isinstance(before, (int, float))
+                or not isinstance(after, (int, float))
+                or (before > 0) != (after > 0)
+            ):
+                return False
+            if before > 0 and state.startswith(("dhw_", "heating_")):
+                mode = state.split("_")[0]
+                if estimate_cop(sample, mode) is None or estimate_cop(values, mode) is None:
+                    return False
+            for key in ("electric_power", "thermal_power"):
+                left, right = sample.get(key), values.get(key)
+                if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+                    sample[key] = (left + right) / 2
+                elif key == "electric_power":
+                    return False
+            self.estimated += seconds
+        self.covered += seconds
         # Existing stored sums use one ten-second sample as their unit.
         changed = self.add(sample, seconds / 10)
         watts = sample.get("electric_power")
@@ -312,3 +357,12 @@ async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLCon
         finally:
             writer.close()
             await writer.wait_closed()
+
+
+async def poll_snapshot(host: str, hostname: str, port: int, context: ssl.SSLContext):
+    """Retry a failed polling snapshot once, leaving pairing reads unchanged."""
+    try:
+        return await read_snapshot(host, hostname, port, context)
+    except (OSError, asyncio.IncompleteReadError, ProtocolError):
+        await asyncio.sleep(2)
+        return await read_snapshot(host, hostname, port, context)
