@@ -42,3 +42,11 @@ uv run ruff check custom_components tests
 ```
 
 [MIT license](LICENSE)
+
+## Releases
+
+Set the version in `custom_components/triplesolar_tls/manifest.json`, commit it to main,
+and push a matching tag without a leading v (for example, `git push origin 0.1.0-beta.1`
+after creating the tag locally). GitHub Actions checks the integration, runs lint and tests,
+then publishes the tagged source with generated notes. Tags ending in `-alpha.N`,
+`-beta.N` or `-rc.N` produce pre-releases. Plain versions such as `0.1.0` produce stable releases.
