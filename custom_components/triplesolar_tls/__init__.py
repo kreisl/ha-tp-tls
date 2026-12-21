@@ -11,6 +11,8 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from homeassistant.util import dt as dt_util
+
 from .const import (
     CONF_CA,
     CONF_CERT,
@@ -69,6 +71,7 @@ class TripleSolarCoordinator(DataUpdateCoordinator[dict[str, int | float | str |
         changed = self.cop.observe(
             values, self.hass.loop.time(), POLL_INTERVAL.total_seconds(),
             self.entry.options.get(CONF_MAX_GAP, DEFAULT_MAX_GAP),
+            local_now=dt_util.now(),
         )
         if changed and not self.save_pending:
             self.save_pending = True

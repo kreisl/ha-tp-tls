@@ -21,6 +21,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import TripleSolarCoordinator
 from .const import CONF_HOSTNAME, DOMAIN
+from .protocol import COP_PERIODS
 
 SENSORS = (
     *(
@@ -83,20 +84,14 @@ SENSORS = (
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
     ),
-    SensorEntityDescription(
-        key="estimated_cop_dhw", translation_key="estimated_cop_dhw",
-        state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:chart-line",
-    ),
-    SensorEntityDescription(
-        key="estimated_cop_heating", translation_key="estimated_cop_heating",
-        state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:chart-line",
-    ),
-    SensorEntityDescription(
-        key="estimated_cop", translation_key="estimated_cop",
-        state_class=SensorStateClass.MEASUREMENT,
-        icon="mdi:chart-line",
+    *(
+        SensorEntityDescription(
+            key=f"{period}_cop{suffix}", translation_key=f"{period}_cop{suffix}",
+            state_class=SensorStateClass.MEASUREMENT,
+            icon="mdi:chart-line",
+        )
+        for period in ("estimated", "instantaneous", *COP_PERIODS)
+        for suffix in ("_dhw", "_heating", "")
     ),
 )
 

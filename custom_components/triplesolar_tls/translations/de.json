@@ -27,7 +27,7 @@
   },
   "options": {
     "step": {
-      "init": {"data": {"max_gap": "Maximale L�cke (Sekunden)"}}
+      "init": {"data": {"max_gap": "Maximale Lücke (Sekunden)"}}
     }
   },
   "entity": {
@@ -64,6 +64,21 @@
       "thermal_energy_dhw": {"name": "Wärmeertrag (Warmwasser)"},
       "thermal_energy_heating": {"name": "Wärmeertrag (Heizung)"},
       "thermal_energy_combined": {"name": "Wärmeertrag (Heizung und Warmwasser)"},
+      "instantaneous_cop_dhw": {"name": "Aktueller Warmwasser-COP"},
+      "instantaneous_cop_heating": {"name": "Aktueller Heizungs-COP"},
+      "instantaneous_cop": {"name": "Aktueller COP"},
+      "daily_cop_dhw": {"name": "Täglicher Warmwasser-COP"},
+      "daily_cop_heating": {"name": "Täglicher Heizungs-COP"},
+      "daily_cop": {"name": "Täglicher COP"},
+      "weekly_cop_dhw": {"name": "Wöchentlicher Warmwasser-COP"},
+      "weekly_cop_heating": {"name": "Wöchentlicher Heizungs-COP"},
+      "weekly_cop": {"name": "Wöchentlicher COP"},
+      "monthly_cop_dhw": {"name": "Monatlicher Warmwasser-COP"},
+      "monthly_cop_heating": {"name": "Monatlicher Heizungs-COP"},
+      "monthly_cop": {"name": "Monatlicher COP"},
+      "yearly_cop_dhw": {"name": "Jährlicher Warmwasser-COP"},
+      "yearly_cop_heating": {"name": "Jährlicher Heizungs-COP"},
+      "yearly_cop": {"name": "Jährlicher COP"},
       "estimated_cop_dhw": {"name": "Durchschnittlicher Warmwasser-COP"},
       "estimated_cop_heating": {"name": "Durchschnittlicher Heizungs-COP"},
       "estimated_cop": {"name": "Durchschnittlicher COP"}

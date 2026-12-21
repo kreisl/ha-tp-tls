@@ -11,6 +11,7 @@ import ssl
 import struct
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Event
 
@@ -225,6 +226,9 @@ def estimate_cop(values: dict[str, int | float | str | None], mode: str) -> floa
     return round(thermal / electric, 2)
 
 
+COP_PERIODS = ("daily", "weekly", "monthly", "yearly")
+
+
 class CopAccumulator:
     """Track the ratio of accumulated thermal and electrical power samples."""
 
@@ -236,6 +240,7 @@ class CopAccumulator:
 
         self.previous: tuple[float, dict[str, int | float | str | None]] | None = None
 
+        self.period_seconds: dict[str, float] = {}
         self.elapsed = 0.0
         self.covered = 0.0
         self.estimated = 0.0
@@ -249,11 +254,31 @@ class CopAccumulator:
             "data_coverage": round(100 * self.covered / self.elapsed, 2) if self.elapsed else None,
         }
 
+    def _refresh_periods(self, now: datetime) -> None:
+        """Keep current calendar buckets and clip crossing intervals at local midnight."""
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0, fold=0)
+        starts = {
+            "daily": today,
+            "weekly": today - timedelta(days=today.weekday()),
+            "monthly": today.replace(day=1),
+            "yearly": today.replace(month=1, day=1),
+        }
+        for period, start in starts.items():
+            stamp = start.timestamp()
+            self.period_seconds[period] = now.timestamp() - stamp
+            for mode in ("dhw", "heating"):
+                key = f"{period}_{mode}"
+                if self.totals.get(key, {}).get("start") != stamp:
+                    self.totals[key] = {"start": stamp, "thermal": 0.0, "electric": 0.0}
+
     def observe(
         self, values: dict[str, int | float | str | None], now: float,
         interval: float, max_gap: float = DEFAULT_MAX_GAP,
+        *, local_now: datetime | None = None,
     ) -> bool:
         """Hold the last reading for short intervals and average compatible endpoints across gaps."""
+        if local_now is not None:
+            self._refresh_periods(local_now)
         previous = self.previous
         self.previous = (now, values.copy())
         if previous is None:
@@ -320,6 +345,11 @@ class CopAccumulator:
                 assert isinstance(electric, (int, float))
                 self.totals[mode]["thermal"] += thermal * weight
                 self.totals[mode]["electric"] += electric * weight
+                for period, seconds in self.period_seconds.items():
+                    bucket = self.totals[f"{period}_{mode}"]
+                    portion = min(weight, seconds / 10)
+                    bucket["thermal"] += thermal * portion
+                    bucket["electric"] += electric * portion
                 return True
         return False
 
@@ -328,14 +358,24 @@ class CopAccumulator:
         def ratio(thermal: float, electric: float) -> float | None:
             return round(thermal / electric, 2) if electric > 0 else None
 
-        dhw = self.totals["dhw"]
-        heating = self.totals["heating"]
-        return {
-            "estimated_cop_dhw": ratio(dhw["thermal"], dhw["electric"]),
-            "estimated_cop_heating": ratio(heating["thermal"], heating["electric"]),
-            "estimated_cop": ratio(dhw["thermal"] + heating["thermal"],
-                                   dhw["electric"] + heating["electric"]),
-        }
+        result = {}
+        for period in ("", *self.period_seconds):
+            prefix = f"{period}_" if period else ""
+            key = f"{prefix}cop" if period else "estimated_cop"
+            dhw = self.totals[prefix + "dhw"]
+            heating = self.totals[prefix + "heating"]
+            result[key + "_dhw"] = ratio(dhw["thermal"], dhw["electric"])
+            result[key + "_heating"] = ratio(heating["thermal"], heating["electric"])
+            result[key] = ratio(dhw["thermal"] + heating["thermal"],
+                                dhw["electric"] + heating["electric"])
+        if self.previous is not None:
+            current = self.previous[1]
+            hot = estimate_cop(current, "dhw")
+            heat = estimate_cop(current, "heating")
+            result["instantaneous_cop_dhw"] = hot
+            result["instantaneous_cop_heating"] = heat
+            result["instantaneous_cop"] = hot if hot is not None else heat
+        return result
 
 
 async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLContext) -> dict[str, int | float | str | None]:

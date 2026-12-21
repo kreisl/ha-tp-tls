@@ -28,6 +28,10 @@ For the Energy dashboard, use **Electricity consumed (all modes)**. It includes 
 
 Average COP is delivered heat divided by electricity for hot water, heating or both. It requires a valid interval with the compressor running and both power readings positive.
 
+Instantaneous COP divides current thermal power by electrical power. It is unavailable when the mode is inactive or the readings are invalid. Daily, weekly, monthly and yearly COP divide delivered heat by electricity since the start of the current calendar period in Home Assistant's time zone. Weeks start on Monday. Each period has separate hot water, heating and combined sensors.
+
+Period totals survive restarts and start collecting on installation or upgrade. They remain unavailable until the first valid interval in each period. Existing cumulative averages are preserved.
+
 See Triple Solar’s [register map](https://kennisbank.triplesolar.eu/modbus/modbus-api) and [pairing guide](https://kennisbank.triplesolar.eu/modbus/modbus-tls-bootstrapping-pairing).
 
 ## Development

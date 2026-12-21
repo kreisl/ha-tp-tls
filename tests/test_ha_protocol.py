@@ -4,6 +4,7 @@ import importlib.util
 import struct
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import ANY, MagicMock, patch
 
@@ -204,6 +205,31 @@ class ProtocolTests(unittest.TestCase):
         ):
             with self.subTest(overrides=overrides):
                 self.assertIsNone(protocol.estimate_cop(values | overrides, "dhw"))
+
+    def test_calendar_cop_crossing_monday_and_restart(self):
+        hot = {"heat_pump_state": "dhw_priority", "electric_power": 1000,
+               "thermal_power": 4000, "compressor_frequency": 40}
+        heat = hot | {"heat_pump_state": "heating_priority", "thermal_power": 2000}
+        midnight = datetime(2024, 1, 1, tzinfo=timezone(timedelta(hours=1)))
+        cop = protocol.CopAccumulator()
+        cop.observe(hot, 0, 10, local_now=midnight - timedelta(seconds=5))
+        self.assertIsNone(cop.values()["daily_cop"])
+        cop.observe(heat, 10, 10, local_now=midnight + timedelta(seconds=5))
+        self.assertEqual(cop.values()["instantaneous_cop"], 2)
+        self.assertIsNone(cop.values()["instantaneous_cop_dhw"])
+        cop.observe({}, 20, 10, local_now=midnight + timedelta(seconds=15))
+        self.assertIsNone(cop.values()["instantaneous_cop"])
+        self.assertEqual(cop.values()["estimated_cop"], 3)
+        restored = protocol.CopAccumulator(cop.totals)
+        restored.observe({}, 30, 10, local_now=midnight + timedelta(seconds=25))
+        for period in protocol.COP_PERIODS:
+            self.assertEqual(restored.values()[period + "_cop"], 2.67)
+            self.assertEqual(restored.values()[period + "_cop_dhw"], 4)
+            self.assertEqual(restored.values()[period + "_cop_heating"], 2)
+        for days, expired in [(1, 1), (7, 2), (31, 3), (366, 4)]:
+            restored.observe(hot, days * 86400, 10, local_now=midnight + timedelta(days=days))
+            for index, period in enumerate(protocol.COP_PERIODS):
+                self.assertEqual(restored.values()[period + "_cop"], None if index < expired else 2.67)
 
     def test_energy_tracks_elapsed_time_and_excludes_gaps(self):
         cop = protocol.CopAccumulator()
