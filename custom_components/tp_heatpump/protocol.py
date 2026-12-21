@@ -246,6 +246,23 @@ class CopAccumulator:
         self.estimated = 0.0
         self.missed = 0
 
+    def observe_cycles(self, frequency: int | float | str | None, local_now: datetime) -> bool:
+        """Count observed compressor starts independently of power and COP validity."""
+        day = local_now.date().toordinal()
+        cycles = self.totals.setdefault("daily_cycles", {})
+        changed = cycles.get("day") != day
+        if changed:
+            # Keep the last running state across midnight.
+            cycles.update(day=day, count=0)
+        if isinstance(frequency, (int, float)) and frequency >= 0:
+            running = int(frequency > 0)
+            if cycles.get("running") == 0 and running:
+                cycles["count"] += 1
+            if cycles.get("running") != running:
+                cycles["running"] = running
+                changed = True
+        return changed
+
     def diagnostics(self) -> dict[str, float | None]:
         """Report session coverage between successful polls."""
         return {

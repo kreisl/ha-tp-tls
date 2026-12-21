@@ -49,6 +49,7 @@
       },
       "dhw_tank_temperature": {"name": "Hot water tank temperature"},
       "heating_supply_temperature": {"name": "Heating supply temperature"},
+      "daily_cycles": {"name": "Compressor starts today"},
       "compressor_frequency": {"name": "Compressor frequency"},
       "electric_power": {"name": "Electric power"},
       "thermal_power": {"name": "Thermal power"},

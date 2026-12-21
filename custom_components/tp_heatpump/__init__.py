@@ -67,11 +67,15 @@ class TPCoordinator(DataUpdateCoordinator[dict[str, int | float | str | None]]):
             self.cop.missed += 1
             raise UpdateFailed(f"Cannot read the heat pump: {exc}") from exc
 
+        local_now = dt_util.now()
         changed = self.cop.observe(
             values, self.hass.loop.time(), POLL_INTERVAL.total_seconds(),
             self.entry.options.get(CONF_MAX_GAP, DEFAULT_MAX_GAP),
-            local_now=dt_util.now(),
+            local_now=local_now,
         )
+        if self.cop.observe_cycles(values.get("compressor_frequency"), local_now):
+            changed = True
+        values["daily_cycles"] = int(self.cop.totals["daily_cycles"]["count"])
         if changed and not self.save_pending:
             self.save_pending = True
             self.cop_store.async_delay_save(self._saved_totals, 60)

@@ -24,6 +24,10 @@ from .const import CONF_HOSTNAME, DOMAIN
 from .protocol import COP_PERIODS
 
 SENSORS = (
+    SensorEntityDescription(
+        key="daily_cycles", translation_key="daily_cycles",
+        icon="mdi:counter", state_class=SensorStateClass.TOTAL_INCREASING,
+    ),
     *(
         SensorEntityDescription(
             key=key, translation_key=key, entity_category=EntityCategory.DIAGNOSTIC,

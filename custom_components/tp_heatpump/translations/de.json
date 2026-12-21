@@ -54,6 +54,7 @@
       },
       "dhw_tank_temperature": {"name": "Temperatur des Warmwasserspeichers"},
       "heating_supply_temperature": {"name": "Heizungsvorlauftemperatur"},
+      "daily_cycles": {"name": "Verdichterstarts heute"},
       "compressor_frequency": {"name": "Verdichterfrequenz"},
       "electric_power": {"name": "Elektrische Leistung"},
       "thermal_power": {"name": "Thermische Leistung"},

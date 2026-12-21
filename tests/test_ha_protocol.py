@@ -20,6 +20,25 @@ def dns_name(value: str) -> bytes:
     return b"".join(bytes((len(label),)) + label.encode() for label in value.split(".")) + b"\0"
 
 
+class CycleTests(unittest.TestCase):
+    def test_daily_starts(self):
+        now = datetime(2026, 1, 1, 23, 59, tzinfo=timezone.utc)
+        meter = protocol.CopAccumulator()
+        for hz, expected in [(32, 0), (42, 0), (None, 0), (30, 0), (0, 0), (None, 0), (25, 1)]:
+            meter.observe_cycles(hz, now)
+            self.assertEqual(meter.totals["daily_cycles"]["count"], expected)
+
+        restored = protocol.CopAccumulator(meter.totals)
+        self.assertFalse(restored.observe_cycles(35, now))
+        self.assertEqual(restored.totals["daily_cycles"]["count"], 1)
+        tomorrow = now + timedelta(minutes=1)
+        self.assertTrue(restored.observe_cycles(35, tomorrow))
+        self.assertEqual(restored.totals["daily_cycles"]["count"], 0)
+        for hz in (0, 0, 12, 0, 18):
+            restored.observe_cycles(hz, tomorrow)
+        self.assertEqual(restored.totals["daily_cycles"]["count"], 2)
+
+
 class FakeWriter:
     def __init__(self):
         self.request = b""
