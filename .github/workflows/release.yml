@@ -1,7 +1,16 @@
 name: Release
 on:
   push:
-    tags: ['[0-9]*']
+    tags: ['*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
@@ -12,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
       - run: uv run --locked ruff check custom_components tests
@@ -22,7 +32,7 @@ jobs:
           import json, os, re
           from pathlib import Path
 
-          tag = os.environ["GITHUB_REF_NAME"]
+          tag = os.environ["RELEASE_TAG"]
           if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)\.[0-9]+)?", tag):
               raise SystemExit(f"Unsupported version tag {tag}")
           root = Path("custom_components/triplesolar_tls")
@@ -47,9 +57,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          if [[ "$RELEASE_TAG" == *-* ]]; then
             flags+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "Triple Solar TLS $GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Triple Solar TLS $RELEASE_TAG" \
             --generate-notes "${flags[@]}"
