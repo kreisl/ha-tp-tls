@@ -1,6 +1,6 @@
 {
-  "domain": "triplesolar_tls",
-  "name": "Triple Solar TLS (Unofficial)",
+  "domain": "tp_heatpump",
+  "name": "tp heatpump",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["zeroconf"],

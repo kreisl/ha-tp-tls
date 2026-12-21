@@ -1,4 +1,4 @@
-"""Set up Triple Solar TLS and pair a new client certificate on Home Assistant."""
+"""Set up tp heatpump and pair a new client certificate on Home Assistant."""
 
 import asyncio
 import ipaddress
@@ -38,7 +38,7 @@ from .protocol import (
 _LOGGER = logging.getLogger(__name__)
 
 
-class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class TPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create one read-only integration entry per heat pump."""
 
     VERSION = 1
@@ -46,7 +46,7 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> config_entries.OptionsFlow:
-        return TripleSolarOptionsFlow()
+        return TPOptionsFlow()
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -114,7 +114,7 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         pair_at_ip, self._host, self._hostname
                     )
                 except (TimeoutError, OSError, HTTPError, URLError, ProtocolError, ValueError, x509.ExtensionNotFound):
-                    _LOGGER.exception("Pairing with Triple Solar at %s failed", self._host)
+                    _LOGGER.exception("Pairing with the heat pump at %s failed", self._host)
                     errors["base"] = "cannot_pair"
 
             if self._credentials is not None:
@@ -129,14 +129,14 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     await read_snapshot(self._host, self._hostname, self._port, context)
                 except (OSError, ssl.SSLError, TimeoutError, asyncio.IncompleteReadError, ProtocolError):
                     _LOGGER.exception(
-                        "Secure status read from Triple Solar at %s:%s failed",
+                        "Secure status read from the heat pump at %s:%s failed",
                         self._host,
                         self._port,
                     )
                     errors["base"] = "cannot_read"
                 else:
                     return self.async_create_entry(
-                        title=f"Triple Solar {self._hostname}",
+                        title=f"tp heatpump {self._hostname}",
                         data={
                             CONF_HOST: self._host,
                             CONF_HOSTNAME: self._hostname,
@@ -150,7 +150,7 @@ class TripleSolarConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="pair", errors=errors)
 
 
-class TripleSolarOptionsFlow(config_entries.OptionsFlow):
+class TPOptionsFlow(config_entries.OptionsFlow):
     """Adjust how long an interruption can be bridged."""
 
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:

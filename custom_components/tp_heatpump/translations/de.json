@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Mit der Triple Solar-Wärmepumpe verbinden",
+        "title": "Mit der Wärmepumpe verbinden",
         "description": "Wähle eine gefundene Wärmepumpe aus oder gib ihre lokale IPv4-Adresse ein, falls sie nicht aufgeführt ist. Eine manuell eingegebene Adresse hat Vorrang.",
         "data": {
           "host": "IPv4-Adresse der Wärmepumpe (optional)",
@@ -11,7 +11,7 @@
       },
       "pair": {
         "title": "Mit der Wärmepumpe koppeln",
-        "description": "Aktiviere den Modbus-TLS-Kopplungsmodus in My Triple Solar und bestätige innerhalb einer Minute. Home Assistant erstellt ein eigenes Client-Zertifikat und prüft einen schreibgeschützten Messwertabruf."
+        "description": "Aktiviere den Modbus-TLS-Kopplungsmodus in der Wärmepumpen-App und bestätige innerhalb einer Minute. Home Assistant erstellt ein eigenes Client-Zertifikat und prüft einen schreibgeschützten Messwertabruf."
       }
     },
     "error": {

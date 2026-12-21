@@ -168,7 +168,7 @@ wheels = [
 ]
 
 [[package]]
-name = "triplesolar-tls"
+name = "tp-tls"
 version = "0.1.0"
 source = { virtual = "." }
 

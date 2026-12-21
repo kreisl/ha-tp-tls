@@ -35,7 +35,7 @@ jobs:
           tag = os.environ["RELEASE_TAG"]
           if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)\.[0-9]+)?", tag):
               raise SystemExit(f"Unsupported version tag {tag}")
-          root = Path("custom_components/triplesolar_tls")
+          root = Path("custom_components/tp_heatpump")
           for path in [Path("hacs.json"), *root.rglob("*.json")]:
               json.loads(path.read_text())
           manifest = json.loads((root / "manifest.json").read_text())
@@ -61,5 +61,5 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "Triple Solar TLS $RELEASE_TAG" \
+            --verify-tag --title "tp TLS $RELEASE_TAG" \
             --generate-notes "${flags[@]}"

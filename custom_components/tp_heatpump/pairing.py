@@ -1,4 +1,4 @@
-"""One-time pairing with the Triple Solar CSR service."""
+"""One-time pairing with the tp CSR service."""
 
 import ssl
 from dataclasses import dataclass
@@ -27,7 +27,7 @@ def pair_at_ip(host: str, expected_hostname: str) -> Credentials:
         raise ProtocolError("Pairing service does not belong to the selected heat pump")
 
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "home-assistant-triplesolar")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "home-assistant-tp")])
     csr = x509.CertificateSigningRequestBuilder().subject_name(name).sign(key, hashes.SHA256())
 
     # The one-time HTTPS endpoint has no established trust anchor yet.

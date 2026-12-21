@@ -1,7 +1,7 @@
 # Generate the original, manufacturer-neutral HACS icon.
 Add-Type -AssemblyName System.Drawing
 
-$destination = Join-Path $PSScriptRoot '..\custom_components\triplesolar_tls\brand\icon.png'
+$destination = Join-Path $PSScriptRoot '..\custom_components\tp_heatpump\brand\icon.png'
 $directory = Split-Path -Parent $destination
 New-Item -ItemType Directory -Force -Path $directory | Out-Null
 

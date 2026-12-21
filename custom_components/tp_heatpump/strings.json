@@ -2,13 +2,13 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to Triple Solar heat pump",
+        "title": "Connect to the heat pump",
         "description": "Select a discovered heat pump, or enter its local IPv4 address if it is not listed. A manual address takes precedence.",
         "data": {"host": "Heat pump IPv4 address (optional)", "discovered": "Discovered heat pump"}
       },
       "pair": {
         "title": "Pair with the heat pump",
-        "description": "Enable Modbus TLS pairing mode in My Triple Solar, then select Submit within one minute. Home Assistant creates its own client certificate and checks one read-only snapshot."
+        "description": "Enable Modbus TLS pairing mode in the heat pump app, then select Submit within one minute. Home Assistant creates its own client certificate and checks one read-only snapshot."
       }
     },
     "error": {

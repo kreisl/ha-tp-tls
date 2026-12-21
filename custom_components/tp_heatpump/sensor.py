@@ -1,4 +1,4 @@
-"""Read-only entities for the Triple Solar PVT heat pump 5."""
+"""Read-only entities for the PVT heat pump 5."""
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -19,7 +19,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from . import TripleSolarCoordinator
+from . import TPCoordinator
 from .const import CONF_HOSTNAME, DOMAIN
 from .protocol import COP_PERIODS
 
@@ -98,24 +98,24 @@ SENSORS = (
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     """Expose the values supplied by the coordinator."""
-    coordinator: TripleSolarCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(TripleSolarSensor(coordinator, entry, description) for description in SENSORS)
+    coordinator: TPCoordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities(TPSensor(coordinator, entry, description) for description in SENSORS)
 
 
-class TripleSolarSensor(CoordinatorEntity[TripleSolarCoordinator], SensorEntity):
+class TPSensor(CoordinatorEntity[TPCoordinator], SensorEntity):
     """One measured or calculated heat pump value."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: TripleSolarCoordinator, entry: ConfigEntry, description: SensorEntityDescription) -> None:
+    def __init__(self, coordinator: TPCoordinator, entry: ConfigEntry, description: SensorEntityDescription) -> None:
         super().__init__(coordinator)
         self.entity_description = description
         hostname = entry.data[CONF_HOSTNAME]
         self._attr_unique_id = f"{hostname}_{description.key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, hostname)},
-            name="Triple Solar PVT heat pump 5",
-            manufacturer="Triple Solar",
+            name="PVT heat pump 5",
+            manufacturer="tp",
             model="PVT heat pump 5",
         )
 

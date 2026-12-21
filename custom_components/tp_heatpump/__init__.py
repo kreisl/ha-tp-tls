@@ -1,4 +1,4 @@
-"""Read-only Triple Solar PVT heat pump 5 integration over Modbus TLS."""
+"""Read-only PVT heat pump 5 integration over Modbus TLS."""
 
 import asyncio
 import logging
@@ -34,7 +34,7 @@ LOGGER = logging.getLogger(__name__)
 PLATFORMS = ["sensor"]
 
 
-class TripleSolarCoordinator(DataUpdateCoordinator[dict[str, int | float | str | None]]):
+class TPCoordinator(DataUpdateCoordinator[dict[str, int | float | str | None]]):
     """Poll one certificate-authenticated heat pump."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, context: ssl.SSLContext) -> None:
@@ -65,7 +65,7 @@ class TripleSolarCoordinator(DataUpdateCoordinator[dict[str, int | float | str |
             )
         except (OSError, asyncio.IncompleteReadError, ProtocolError) as exc:
             self.cop.missed += 1
-            raise UpdateFailed(f"Cannot read Triple Solar heat pump: {exc}") from exc
+            raise UpdateFailed(f"Cannot read the heat pump: {exc}") from exc
 
         changed = self.cop.observe(
             values, self.hass.loop.time(), POLL_INTERVAL.total_seconds(),
@@ -91,9 +91,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_KEY],
         )
     except (OSError, ValueError, ssl.SSLError) as exc:
-        raise ConfigEntryNotReady(f"Cannot load Triple Solar TLS credentials: {exc}") from exc
+        raise ConfigEntryNotReady(f"Cannot load tp TLS credentials: {exc}") from exc
 
-    coordinator = TripleSolarCoordinator(hass, entry, context)
+    coordinator = TPCoordinator(hass, entry, context)
     coordinator.cop = CopAccumulator(await coordinator.cop_store.async_load())
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
