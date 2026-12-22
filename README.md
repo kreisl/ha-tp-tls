@@ -14,8 +14,8 @@ Requires Home Assistant Core 2026.10.4 or later. The built-in Marketplace requir
 
 1. In **Settings → Marketplace → Add from link**, paste `https://github.com/kreisl/ha-ts-tls`.
 2. Install **Triple Solar Modbus TLS** and restart Home Assistant.
-3. In **Settings → Devices & services → Add integration**, select **Triple Solar Modbus TLS**.
-4. Select the heat pump or enter its IPv4 address.
+3. In **Settings → Devices & services**, look under **Discovered** for your heat pump and select **Configure**. Automatic discovery requires an IPv4 Modbus TLS advertisement with a hostname starting with `hpcb-`. Configured pumps are skipped.
+4. If the pump is missing, choose **Add integration → Triple Solar Modbus TLS** and select the pump or enter its IPv4 address.
 5. When prompted, enable **Modbus TLS pairing mode** in **My Triple Solar** and submit the Home Assistant form within one minute.
 
 Pair only on a trusted LAN. Initial pairing trusts the device’s self-signed certificate. Protect Home Assistant backups containing the client private key.

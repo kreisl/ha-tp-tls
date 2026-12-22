@@ -1,6 +1,7 @@
 """Offline checks for the HACS integration's self-contained wire reader."""
 
 import importlib.util
+import ipaddress
 import struct
 import sys
 import unittest
@@ -18,6 +19,26 @@ SPEC.loader.exec_module(protocol)
 
 def dns_name(value: str) -> bytes:
     return b"".join(bytes((len(label),)) + label.encode() for label in value.split(".")) + b"\0"
+
+
+class AnnouncementTests(unittest.TestCase):
+    def test_select_ipv4_and_normalize_for_manual_unique_id(self):
+        addresses = [ipaddress.ip_address("fe80::1"), ipaddress.ip_address("192.0.2.5")]
+        service = protocol.advertised_pump(protocol.MODBUS_SERVICE, "HPCB-example.local.", addresses, 803)
+        self.assertEqual(service, protocol.Service("HPCB-example.local", "192.0.2.5", 803))
+        self.assertEqual(service.hostname.lower(), "hpcb-example.local")
+
+    def test_ignore_unrelated_or_incomplete_advertisements(self):
+        host = "hpcb-example.local."
+        addresses = [ipaddress.ip_address("192.0.2.5")]
+        for args in [
+            (protocol.MODBUS_SERVICE, "meter.local.", addresses, 802),
+            (protocol.PAIRING_SERVICE, host, addresses, 802),
+            (protocol.MODBUS_SERVICE, host, addresses, None),
+            (protocol.MODBUS_SERVICE, host, [ipaddress.ip_address("fe80::1")], 802),
+        ]:
+            with self.subTest(args=args):
+                self.assertIsNone(protocol.advertised_pump(*args))
 
 
 class DiscoveryRetryTests(unittest.TestCase):

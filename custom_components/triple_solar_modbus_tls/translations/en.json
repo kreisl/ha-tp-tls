@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "Triple Solar Modbus TLS {name}",
     "step": {
       "user": {
         "title": "Connect to the heat pump",
@@ -19,7 +20,7 @@
       "cannot_pair": "Pairing failed. Enable pairing mode again, then retry within one minute.",
       "cannot_read": "Paired, but the secure status read failed. Retry without re-enabling pairing mode."
     },
-    "abort": {"already_configured": "This heat pump is already configured."}
+    "abort": {"not_supported": "This Modbus service is not supported.", "already_configured": "This heat pump is already configured."}
   },
   "options": {
     "step": {

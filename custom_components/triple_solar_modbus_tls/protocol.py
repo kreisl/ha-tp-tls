@@ -42,6 +42,20 @@ class Service:
     port: int
 
 
+def advertised_pump(
+    service_type: str, hostname: str, addresses: list[ipaddress.IPv4Address | ipaddress.IPv6Address],
+    port: int | None,
+) -> Service | None:
+    """Filter generic Modbus TLS announcements before offering setup."""
+    hostname = hostname.rstrip(".")
+    if service_type != MODBUS_SERVICE or not hostname.lower().startswith("hpcb-") or not port:
+        return None
+    for address in addresses:
+        if isinstance(address, ipaddress.IPv4Address):
+            return Service(hostname, str(address), port)
+    return None
+
+
 class _DiscoveryListener(ServiceListener):
     """Collect heat pumps advertised on the local network."""
 

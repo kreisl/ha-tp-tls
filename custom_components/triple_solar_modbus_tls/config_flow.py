@@ -13,6 +13,7 @@ from homeassistant.components.zeroconf import async_get_instance
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import (
     CONF_CA,
@@ -30,6 +31,7 @@ from .protocol import (
     DiscoveryTimeout,
     ProtocolError,
     Service,
+    advertised_pump,
     discover_all,
     discover_at_ip,
     make_ssl_context,
@@ -55,6 +57,16 @@ class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._port: int = 802
         self._credentials: Credentials | None = None
         self._discovered: dict[str, Service] = {}
+
+    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
+        """Offer pairing for an unconfigured heat pump advertised on the LAN."""
+        service = advertised_pump(
+            discovery_info.type, discovery_info.hostname, discovery_info.ip_addresses, discovery_info.port
+        )
+        if service is None:
+            return self.async_abort(reason="not_supported")
+        self.context["title_placeholders"] = {"name": service.hostname}
+        return await self._async_select_service(service)
 
     async def async_step_user(self, user_input: dict | None = None) -> ConfigFlowResult:
         """Offer local mDNS discoveries or a manually entered IPv4 address."""
