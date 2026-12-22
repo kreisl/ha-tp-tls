@@ -8,8 +8,9 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
+from zeroconf import Zeroconf
 
-from .protocol import PAIRING_SERVICE, ProtocolError, discover_at_ip
+from .protocol import ProtocolError, discover_pairing
 
 
 @dataclass(frozen=True)
@@ -20,11 +21,9 @@ class Credentials:
     client_key: str
 
 
-def pair_at_ip(host: str, expected_hostname: str) -> Credentials:
+def pair_at_ip(host: str, expected_hostname: str, zc: Zeroconf) -> Credentials:
     """Exchange a new key's CSR during the heat pump's one-minute window."""
-    service = discover_at_ip(PAIRING_SERVICE, host, timeout=5)
-    if service.hostname.lower() != expected_hostname.lower():
-        raise ProtocolError("Pairing service does not belong to the selected heat pump")
+    service = discover_pairing(host, expected_hostname, zc)
 
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "home-assistant-ts")])

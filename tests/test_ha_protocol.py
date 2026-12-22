@@ -20,6 +20,48 @@ def dns_name(value: str) -> bytes:
     return b"".join(bytes((len(label),)) + label.encode() for label in value.split(".")) + b"\0"
 
 
+class DiscoveryRetryTests(unittest.TestCase):
+    def test_pairing_browser_requires_both_address_and_hostname(self):
+        host = "192.0.2.1"
+        zc = MagicMock()
+        with patch.object(protocol, "discover_at_ip", side_effect=protocol.DiscoveryTimeout), patch.object(
+            protocol, "discover_all"
+        ) as browse:
+            browse.return_value = [
+                protocol.Service("other.local", host, 123),
+                protocol.Service("pump.local", "192.0.2.2", 123),
+            ]
+            with self.assertRaises(protocol.DiscoveryTimeout):
+                protocol.discover_pairing(host, "pump.local", zc)
+            match = protocol.Service("Pump.local", host, 456)
+            browse.return_value.append(match)
+            self.assertEqual(protocol.discover_pairing(host, "pump.local", zc), match)
+            browse.assert_called_with(zc, protocol.PAIRING_SERVICE)
+
+    def test_lost_first_query(self):
+        host = "192.0.2.1"
+        with patch.object(protocol.socket, "socket") as factory, patch.object(
+            protocol, "_service_from_response"
+        ) as parse:
+            sock = factory.return_value.__enter__.return_value
+            sock.recvfrom.side_effect = [TimeoutError(), (b"reply", (host, 5353))]
+            result = protocol.discover_at_ip(protocol.PAIRING_SERVICE, host, 5)
+            self.assertIs(result, parse.return_value)
+            self.assertEqual(sock.sendto.call_count, 2)
+            parse.assert_called_once_with(b"reply", protocol.PAIRING_SERVICE, host)
+
+    def test_timeout_budget(self):
+        with patch.object(protocol.socket, "socket") as factory, patch.object(
+            protocol.time, "monotonic", side_effect=[0, 0, 1, 1.5]
+        ):
+            sock = factory.return_value.__enter__.return_value
+            sock.recvfrom.side_effect = TimeoutError()
+            with self.assertRaises(protocol.DiscoveryTimeout):
+                protocol.discover_at_ip(protocol.PAIRING_SERVICE, "192.0.2.1", 1.5)
+            self.assertEqual(sock.sendto.call_count, 2)
+            sock.settimeout.assert_called_with(0.5)
+
+
 class CycleTests(unittest.TestCase):
     def test_daily_starts(self):
         now = datetime(2026, 1, 1, 23, 59, tzinfo=UTC)

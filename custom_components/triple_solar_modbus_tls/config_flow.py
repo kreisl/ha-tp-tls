@@ -27,6 +27,7 @@ from .pairing import Credentials, pair_at_ip
 from .protocol import (
     DEFAULT_MAX_GAP,
     MODBUS_SERVICE,
+    DiscoveryTimeout,
     ProtocolError,
     Service,
     discover_all,
@@ -110,9 +111,13 @@ class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             assert self._host is not None and self._hostname is not None
             if self._credentials is None:
                 try:
+                    zc = await async_get_instance(self.hass)
                     self._credentials = await self.hass.async_add_executor_job(
-                        pair_at_ip, self._host, self._hostname
+                        pair_at_ip, self._host, self._hostname, zc
                     )
+                except DiscoveryTimeout as exc:
+                    _LOGGER.warning("Pairing discovery timed out: %s", exc)
+                    errors["base"] = "pairing_timeout"
                 except (TimeoutError, OSError, HTTPError, URLError, ProtocolError, ValueError, x509.ExtensionNotFound):
                     _LOGGER.exception("Pairing with the heat pump at %s failed", self._host)
                     errors["base"] = "cannot_pair"

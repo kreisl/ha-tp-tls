@@ -18,6 +18,7 @@
       "invalid_host": "Gib eine gültige IPv4-Adresse ein.",
       "select_or_enter": "Wähle eine Wärmepumpe aus oder gib ihre IPv4-Adresse ein.",
       "cannot_connect": "Der Modbus-TLS-Dienst der Wärmepumpe wurde unter dieser Adresse nicht gefunden.",
+      "pairing_timeout": "Der Kopplungsdienst antwortet nicht. Aktiviere die Modbus-TLS-Kopplung in My Triple Solar und versuche es innerhalb einer Minute erneut. Prüfe bei weiteren Fehlern UDP-Port 5353 zwischen Home Assistant und der Wärmepumpe.",
       "cannot_pair": "Die Kopplung ist fehlgeschlagen. Aktiviere den Kopplungsmodus erneut und versuche es innerhalb einer Minute noch einmal.",
       "cannot_read": "Die Kopplung war erfolgreich, aber das sichere Auslesen der Statuswerte ist fehlgeschlagen. Versuche es erneut, ohne den Kopplungsmodus erneut zu aktivieren."
     },

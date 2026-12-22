@@ -15,6 +15,7 @@
       "invalid_host": "Enter a valid IPv4 address.",
       "select_or_enter": "Select a heat pump or enter its IPv4 address.",
       "cannot_connect": "Could not find the heat pump's Modbus TLS service at this address.",
+      "pairing_timeout": "No reply from the pairing service. Enable Modbus TLS pairing in My Triple Solar and retry within one minute. If this persists, check UDP port 5353 between Home Assistant and the heat pump.",
       "cannot_pair": "Pairing failed. Enable pairing mode again, then retry within one minute.",
       "cannot_read": "Paired, but the secure status read failed. Retry without re-enabling pairing mode."
     },

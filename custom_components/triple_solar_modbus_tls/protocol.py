@@ -10,6 +10,7 @@ import socket
 import ssl
 import struct
 import tempfile
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,6 +25,10 @@ PAIRING_SERVICE = "_ts-csr._tcp.local."
 
 class ProtocolError(Exception):
     """An invalid Modbus or mDNS reply."""
+
+
+class DiscoveryTimeout(ProtocolError):
+    """The device did not answer a service query."""
 
 
 class RegisterUnavailable(ProtocolError):
@@ -136,15 +141,35 @@ def discover_at_ip(service_type: str, address: str, timeout: float = 3) -> Servi
     ) + b"\0"
     query = struct.pack("!HHHHHH", 0, 0, 1, 0, 0, 0) + question + struct.pack("!HH", 12, 0x8001)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.settimeout(timeout)
-        sock.sendto(query, (address, 5353))
-        try:
-            packet, peer = sock.recvfrom(4096)
-        except TimeoutError as exc:
-            raise ProtocolError(f"No {service_type} reply from {address}") from exc
+        deadline = time.monotonic() + timeout
+        # Retry lost datagrams while the pairing service starts up.
+        while (remaining := deadline - time.monotonic()) > 0:
+            sock.settimeout(min(1.0, remaining))
+            sock.sendto(query, (address, 5353))
+            try:
+                packet, peer = sock.recvfrom(4096)
+                break
+            except TimeoutError:
+                continue
+        else:
+            raise DiscoveryTimeout(f"No {service_type} reply from {address}")
     if peer[0] != address:
         raise ProtocolError("mDNS reply came from another device")
     return _service_from_response(packet, service_type, address)
+
+
+def discover_pairing(host: str, expected_hostname: str, zc: Zeroconf) -> Service:
+    """Try direct discovery, then browse the LAN for the selected pump."""
+    try:
+        service = discover_at_ip(PAIRING_SERVICE, host, timeout=5)
+    except DiscoveryTimeout:
+        for candidate in discover_all(zc, PAIRING_SERVICE):
+            if candidate.address == host and candidate.hostname.lower() == expected_hostname.lower():
+                return candidate
+        raise
+    if service.hostname.lower() != expected_hostname.lower():
+        raise ProtocolError("Pairing service does not belong to the selected heat pump")
+    return service
 
 
 def make_ssl_context(root_ca: str, client_cert: str, client_key: str) -> ssl.SSLContext:
