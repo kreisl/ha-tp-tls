@@ -61,5 +61,5 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "tp TLS $RELEASE_TAG" \
+            --verify-tag --title "ts heatpump $RELEASE_TAG" \
             --generate-notes "${flags[@]}"

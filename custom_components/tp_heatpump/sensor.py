@@ -125,7 +125,7 @@ class TPSensor(CoordinatorEntity[TPCoordinator], SensorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, hostname)},
             name="PVT heat pump 5",
-            manufacturer="tp",
+            manufacturer="ts",
             model="PVT heat pump 5",
         )
 

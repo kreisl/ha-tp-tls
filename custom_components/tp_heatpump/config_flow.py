@@ -1,4 +1,4 @@
-"""Set up tp heatpump and pair a new client certificate on Home Assistant."""
+"""Set up ts heatpump and pair a new client certificate on Home Assistant."""
 
 import asyncio
 import ipaddress
@@ -136,7 +136,7 @@ class TPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "cannot_read"
                 else:
                     return self.async_create_entry(
-                        title=f"tp heatpump {self._hostname}",
+                        title=f"ts heatpump {self._hostname}",
                         data={
                             CONF_HOST: self._host,
                             CONF_HOSTNAME: self._hostname,

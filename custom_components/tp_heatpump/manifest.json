@@ -1,6 +1,6 @@
 {
   "domain": "tp_heatpump",
-  "name": "tp heatpump",
+  "name": "ts heatpump",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["zeroconf"],
@@ -9,5 +9,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/kreisl/ha-tp-tls/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

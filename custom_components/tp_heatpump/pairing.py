@@ -1,4 +1,4 @@
-"""One-time pairing with the tp CSR service."""
+"""One-time pairing with the ts CSR service."""
 
 import ssl
 from dataclasses import dataclass

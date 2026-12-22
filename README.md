@@ -1,4 +1,4 @@
-# tp heatpump for Home Assistant
+# ts heatpump for Home Assistant
 
 Unofficial, read-only monitoring for the Triple Solar PVT heat pump 5 over local Modbus TLS. Only the first module is supported. Live Home Assistant verification is pending.
 
@@ -7,8 +7,8 @@ Unofficial, read-only monitoring for the Triple Solar PVT heat pump 5 over local
 Requires Home Assistant Core 2026.10.4 or later. The built-in Marketplace requires 2026.11 or later.
 
 1. In **Settings → Marketplace → Add from link**, paste `https://github.com/kreisl/ha-tp-tls`.
-2. Install **tp heatpump** and restart Home Assistant.
-3. In **Settings → Devices & services → Add integration**, select **tp heatpump**.
+2. Install **ts heatpump** and restart Home Assistant.
+3. In **Settings → Devices & services → Add integration**, select **ts heatpump**.
 4. Select the heat pump or enter its IPv4 address.
 5. When prompted, enable **Modbus TLS pairing mode** in **My Triple Solar** and submit the Home Assistant form within one minute.
 

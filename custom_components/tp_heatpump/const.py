@@ -1,4 +1,4 @@
-"""Constants for the tp heatpump integration."""
+"""Constants for the ts heatpump integration."""
 
 from datetime import timedelta
 

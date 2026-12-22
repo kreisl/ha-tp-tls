@@ -95,7 +95,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_KEY],
         )
     except (OSError, ValueError, ssl.SSLError) as exc:
-        raise ConfigEntryNotReady(f"Cannot load tp TLS credentials: {exc}") from exc
+        raise ConfigEntryNotReady(f"Cannot load ts heatpump credentials: {exc}") from exc
+
+    hostname = entry.data[CONF_HOSTNAME]
+    if entry.title == f"tp heatpump {hostname}":
+        hass.config_entries.async_update_entry(entry, title=f"ts heatpump {hostname}")
 
     coordinator = TPCoordinator(hass, entry, context)
     coordinator.cop = CopAccumulator(await coordinator.cop_store.async_load())
