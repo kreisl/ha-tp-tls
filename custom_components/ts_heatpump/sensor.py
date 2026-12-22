@@ -19,7 +19,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from . import TPCoordinator
+from . import TSCoordinator
 from .const import CONF_HOSTNAME, DOMAIN
 from .protocol import COP_PERIODS
 
@@ -108,16 +108,16 @@ SENSORS = (
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     """Expose the values supplied by the coordinator."""
-    coordinator: TPCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(TPSensor(coordinator, entry, description) for description in SENSORS)
+    coordinator: TSCoordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities(TSSensor(coordinator, entry, description) for description in SENSORS)
 
 
-class TPSensor(CoordinatorEntity[TPCoordinator], SensorEntity):
+class TSSensor(CoordinatorEntity[TSCoordinator], SensorEntity):
     """One measured or calculated heat pump value."""
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: TPCoordinator, entry: ConfigEntry, description: SensorEntityDescription) -> None:
+    def __init__(self, coordinator: TSCoordinator, entry: ConfigEntry, description: SensorEntityDescription) -> None:
         super().__init__(coordinator)
         self.entity_description = description
         hostname = entry.data[CONF_HOSTNAME]

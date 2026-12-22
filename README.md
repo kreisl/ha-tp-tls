@@ -2,11 +2,15 @@
 
 Unofficial, read-only monitoring for the Triple Solar PVT heat pump 5 over local Modbus TLS. Only the first module is supported. Live Home Assistant verification is pending.
 
+## Upgrading to 0.2.0
+
+The integration domain is now `ts_heatpump`. Earlier entries and stored energy totals do not migrate. Back up Home Assistant, remove the old integration entry, install the new version through HACS and restart Home Assistant. Pair again and check entity IDs in dashboards and automations.
+
 ## Install and pair
 
 Requires Home Assistant Core 2026.10.4 or later. The built-in Marketplace requires 2026.11 or later.
 
-1. In **Settings → Marketplace → Add from link**, paste `https://github.com/kreisl/ha-tp-tls`.
+1. In **Settings → Marketplace → Add from link**, paste `https://github.com/kreisl/ha-ts-tls`.
 2. Install **ts heatpump** and restart Home Assistant.
 3. In **Settings → Devices & services → Add integration**, select **ts heatpump**.
 4. Select the heat pump or enter its IPv4 address.
@@ -47,7 +51,7 @@ uv run ruff check custom_components tests
 
 ## Releases
 
-Set the version in `custom_components/tp_heatpump/manifest.json`, commit it to main,
+Set the version in `custom_components/ts_heatpump/manifest.json`, commit it to main,
 and push a matching tag without a leading v (for example, `git push origin 0.1.0-beta.1`
 after creating the tag locally). GitHub Actions checks the integration, runs lint and tests,
 then publishes the tagged source with generated notes. Tags ending in `-alpha.N`,

@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-DOMAIN = "tp_heatpump"
+DOMAIN = "ts_heatpump"
 CONF_HOSTNAME = "hostname"
 CONF_PORT = "port"
 CONF_CA = "root_ca_pem"

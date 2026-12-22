@@ -38,7 +38,7 @@ from .protocol import (
 _LOGGER = logging.getLogger(__name__)
 
 
-class TPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Create one read-only integration entry per heat pump."""
 
     VERSION = 1
@@ -46,7 +46,7 @@ class TPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> config_entries.OptionsFlow:
-        return TPOptionsFlow()
+        return TSOptionsFlow()
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -150,7 +150,7 @@ class TPConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="pair", errors=errors)
 
 
-class TPOptionsFlow(config_entries.OptionsFlow):
+class TSOptionsFlow(config_entries.OptionsFlow):
     """Adjust how long an interruption can be bridged."""
 
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:
