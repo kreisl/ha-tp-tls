@@ -200,6 +200,11 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaisesRegex(protocol.ProtocolError, "PDU 04 00"):
             run_immediate(protocol._read_register(reader, FakeWriter(), 0x0045, 7))
 
+    def test_outdoor_temperature(self):
+        self.assertEqual(protocol.REGISTERS["outdoor_temperature"][0], 0x0121)
+        self.assertEqual(protocol.decode("outdoor_temperature", 73), 7.3)
+        self.assertEqual(protocol.decode("outdoor_temperature", 0xFFFF), -0.1)
+
     def test_signed_cooling_power(self):
         self.assertEqual(protocol.decode("thermal_power", 0xFC18), -1000)
 

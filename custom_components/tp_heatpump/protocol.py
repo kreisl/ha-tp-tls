@@ -165,6 +165,7 @@ REGISTERS = {
     "heat_pump_state": (0x0000, 1, True),
     "dhw_tank_temperature": (0x0025, 0.1, True),
     "heating_supply_temperature": (0x0045, 0.1, True),
+    "outdoor_temperature": (0x0121, 0.1, True),
     "compressor_frequency": (0x0422, 0.1, False),
     "electric_power": (0x0680, 1, False),
     "thermal_power": (0x0681, 1, True),
@@ -409,7 +410,7 @@ async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLCon
                         raise
                     values[name] = None
                     continue
-                values[name] = None if name != "heat_pump_state" and raw == 0xFFFF else decode(name, raw)
+                values[name] = None if name not in ("heat_pump_state", "outdoor_temperature") and raw == 0xFFFF else decode(name, raw)
             return values
         finally:
             writer.close()

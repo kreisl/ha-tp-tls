@@ -53,6 +53,7 @@
         }
       },
       "dhw_tank_temperature": {"name": "Temperatur des Warmwasserspeichers"},
+      "outdoor_temperature": {"name": "Außentemperatur"},
       "heating_supply_temperature": {"name": "Heizungsvorlauftemperatur"},
       "daily_cycles": {"name": "Verdichterstarts heute"},
       "compressor_frequency": {"name": "Verdichterfrequenz"},

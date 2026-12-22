@@ -18,7 +18,7 @@ Pair only on a trusted LAN. Initial pairing trusts the device’s self-signed ce
 
 ## Sensors
 
-Home Assistant reads operating state, temperatures, compressor frequency and power every 10 seconds. Energy estimates persist across restarts. A failed poll retries once after 2 seconds. If both attempts fail, sensors become unavailable until the next successful poll. The last successful reading supplies power for intervals up to 20 seconds.
+Home Assistant reads operating state, outdoor temperature (when available), hot water tank and heating supply temperatures, compressor frequency and power every 10 seconds. Energy estimates persist across restarts. A failed poll retries once after 2 seconds. If both attempts fail, sensors become unavailable until the next successful poll. The last successful reading supplies power for intervals up to 20 seconds.
 
 **Compressor starts today** counts one cycle when compressor frequency goes from 0 Hz to above 0 Hz in any mode. The first valid reading establishes a baseline. The count resets on the first poll after local midnight and a continuous run across midnight adds no start. The count and last running state persist across restarts. Missing readings are ignored. Starts between polls can be missed, and a start first seen after a gap is credited to the day it was observed.
 
