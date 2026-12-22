@@ -4,7 +4,7 @@ import importlib.util
 import struct
 import sys
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import ANY, MagicMock, patch
 
@@ -22,7 +22,7 @@ def dns_name(value: str) -> bytes:
 
 class CycleTests(unittest.TestCase):
     def test_daily_starts(self):
-        now = datetime(2026, 1, 1, 23, 59, tzinfo=timezone.utc)
+        now = datetime(2026, 1, 1, 23, 59, tzinfo=UTC)
         meter = protocol.CopAccumulator()
         for hz, expected in [(32, 0), (42, 0), (None, 0), (30, 0), (0, 0), (None, 0), (25, 1)]:
             meter.observe_cycles(hz, now)

@@ -247,7 +247,7 @@ class CopAccumulator:
         self.estimated = 0.0
         self.missed = 0
 
-    def observe_cycles(self, frequency: int | float | str | None, local_now: datetime) -> bool:
+    def observe_cycles(self, frequency: float | str | None, local_now: datetime) -> bool:
         """Count observed compressor starts independently of power and COP validity."""
         day = local_now.date().toordinal()
         cycles = self.totals.setdefault("daily_cycles", {})
