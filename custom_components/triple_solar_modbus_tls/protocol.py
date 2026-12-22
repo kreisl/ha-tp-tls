@@ -151,7 +151,7 @@ def make_ssl_context(root_ca: str, client_cert: str, client_key: str) -> ssl.SSL
     """Load the client key into an SSL context without retaining a second copy."""
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations(cadata=root_ca)
-    with tempfile.TemporaryDirectory(prefix="ts_heatpump_") as directory:
+    with tempfile.TemporaryDirectory(prefix="triple_solar_modbus_tls_") as directory:
         cert_path = Path(directory) / "client.pem"
         key_path = Path(directory) / "client.key"
         cert_path.write_text(client_cert, encoding="ascii")

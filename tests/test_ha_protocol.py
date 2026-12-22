@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import ANY, MagicMock, patch
 
-SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "ts_heatpump" / "protocol.py"
+SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "triple_solar_modbus_tls" / "protocol.py"
 SPEC = importlib.util.spec_from_file_location("ts_ha_protocol_test", SOURCE)
 assert SPEC is not None and SPEC.loader is not None
 protocol = importlib.util.module_from_spec(SPEC)

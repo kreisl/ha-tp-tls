@@ -1,6 +1,6 @@
 {
-  "domain": "ts_heatpump",
-  "name": "ts heatpump",
+  "domain": "triple_solar_modbus_tls",
+  "name": "Triple Solar Modbus TLS",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["zeroconf"],

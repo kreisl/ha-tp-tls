@@ -1,8 +1,8 @@
-"""Constants for the ts heatpump integration."""
+"""Constants for the Triple Solar Modbus TLS integration."""
 
 from datetime import timedelta
 
-DOMAIN = "ts_heatpump"
+DOMAIN = "triple_solar_modbus_tls"
 CONF_HOSTNAME = "hostname"
 CONF_PORT = "port"
 CONF_CA = "root_ca_pem"

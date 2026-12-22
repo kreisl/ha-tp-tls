@@ -95,7 +95,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_KEY],
         )
     except (OSError, ValueError, ssl.SSLError) as exc:
-        raise ConfigEntryNotReady(f"Cannot load ts heatpump credentials: {exc}") from exc
+        raise ConfigEntryNotReady(f"Cannot load Triple Solar Modbus TLS credentials: {exc}") from exc
 
     coordinator = TSCoordinator(hass, entry, context)
     coordinator.cop = CopAccumulator(await coordinator.cop_store.async_load())

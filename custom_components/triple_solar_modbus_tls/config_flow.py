@@ -1,4 +1,4 @@
-"""Set up ts heatpump and pair a new client certificate on Home Assistant."""
+"""Set up Triple Solar Modbus TLS and pair a new client certificate on Home Assistant."""
 
 import asyncio
 import ipaddress
@@ -136,7 +136,7 @@ class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "cannot_read"
                 else:
                     return self.async_create_entry(
-                        title=f"ts heatpump {self._hostname}",
+                        title=f"Triple Solar Modbus TLS {self._hostname}",
                         data={
                             CONF_HOST: self._host,
                             CONF_HOSTNAME: self._hostname,
