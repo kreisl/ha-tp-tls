@@ -4,7 +4,7 @@
 
 It provides read-only monitoring for the Triple Solar PVT heat pump 5 over local Modbus TLS. Only the first module is supported. Live Home Assistant verification is pending.
 
-## Upgrading to 0.2.0
+## Upgrading to 0.3.0
 
 The integration domain is now `triple_solar_modbus_tls`. Earlier entries and stored energy totals do not migrate. Back up Home Assistant, remove the old integration entry, install the new version through HACS and restart Home Assistant. Pair again and check entity IDs in dashboards and automations.
 
