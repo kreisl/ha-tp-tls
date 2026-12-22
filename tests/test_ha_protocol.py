@@ -7,7 +7,7 @@ import sys
 import unittest
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import ANY, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 SOURCE = Path(__file__).resolve().parents[1] / "custom_components" / "triple_solar_modbus_tls" / "protocol.py"
 SPEC = importlib.util.spec_from_file_location("ts_ha_protocol_test", SOURCE)
@@ -87,19 +87,17 @@ class CycleTests(unittest.TestCase):
     def test_daily_starts(self):
         now = datetime(2026, 1, 1, 23, 59, tzinfo=UTC)
         meter = protocol.CopAccumulator()
-        for hz, expected in [(32, 0), (42, 0), (None, 0), (30, 0), (0, 0), (None, 0), (25, 1)]:
-            meter.observe_cycles(hz, now)
+        for counter, expected in [(65532, 0), (65535, 3), (None, 3), (1, 5)]:
+            meter.observe_cycles(counter, now)
             self.assertEqual(meter.totals["daily_cycles"]["count"], expected)
 
         restored = protocol.CopAccumulator(meter.totals)
-        self.assertFalse(restored.observe_cycles(35, now))
-        self.assertEqual(restored.totals["daily_cycles"]["count"], 1)
+        self.assertFalse(restored.observe_cycles(1, now))
+        self.assertEqual(restored.totals["daily_cycles"]["count"], 5)
         tomorrow = now + timedelta(minutes=1)
-        self.assertTrue(restored.observe_cycles(35, tomorrow))
-        self.assertEqual(restored.totals["daily_cycles"]["count"], 0)
-        for hz in (0, 0, 12, 0, 18):
-            restored.observe_cycles(hz, tomorrow)
-        self.assertEqual(restored.totals["daily_cycles"]["count"], 2)
+        for counter, expected in [(1, 0), (7, 6), (0, 6), (1, 7)]:
+            restored.observe_cycles(counter, tomorrow)
+            self.assertEqual(restored.totals["daily_cycles"]["count"], expected)
 
 
 class FakeWriter:
@@ -134,6 +132,27 @@ def run_immediate(coroutine):
 
 
 class PollTests(unittest.IsolatedAsyncioTestCase):
+    async def test_single_register_snapshot(self):
+        async def read(reader, writer, address, transaction):
+            if address == 0x001A:
+                raise protocol.RegisterUnavailable()
+            return 0xFFFF
+
+        writer = MagicMock()
+        writer.wait_closed = AsyncMock()
+        with patch.object(protocol.asyncio, "open_connection", return_value=(None, writer)), patch.object(
+            protocol, "_read_register", side_effect=read
+        ) as reads:
+            result = await protocol.read_snapshot("host", "name", 802, MagicMock())
+        addresses = [call.args[2] for call in reads.await_args_list]
+        self.assertIn(0x001A, addresses)
+        self.assertNotIn(0x0680, addresses)
+        self.assertIn(0x0683, addresses)
+        self.assertIsNone(result["electric_power"])
+        self.assertEqual(result["thermal_power"], -1)
+        self.assertEqual(result["compressor_starts"], 65535)
+        self.assertEqual(result["heat_pump_state"], "fault")
+
     async def test_retry_once(self):
         for result in ({"electric_power": 100}, protocol.ProtocolError("failed")):
             with (
@@ -150,6 +169,27 @@ class PollTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_startup_and_missing_heat(self):
+        now = datetime(2026, 1, 1, 12, tzinfo=UTC)
+        meter = protocol.CopAccumulator()
+        sample = {"heat_pump_state": "heating_priority", "electric_power": 900,
+                      "thermal_power": 0, "compressor_frequency": 0}
+        meter.observe(sample, 0, 10, local_now=now)
+        meter.observe(sample | {"thermal_power": 3600, "compressor_frequency": 40}, 10, 10, local_now=now)
+        meter.observe(sample | {"thermal_power": None}, 20, 10, local_now=now)
+        meter.observe(sample, 50, 10, local_now=now)
+        self.assertAlmostEqual(meter.energy()["electric_energy_heating"], 0.0125)
+        self.assertAlmostEqual(meter.energy()["thermal_energy_heating"], 0.01)
+        for period in ("estimated", *protocol.COP_PERIODS):
+            self.assertEqual(meter.values()[period + "_cop_heating"], 2)
+
+    def test_upgrade_preserves_energy_only(self):
+        old = {"dhw": {"electric": 360000, "thermal": 720000},
+               "heating": {"electric": 0, "thermal": 0}}
+        meter = protocol.CopAccumulator(old)
+        self.assertEqual(meter.energy()["electric_energy_dhw"], 1)
+        self.assertIsNone(meter.values()["estimated_cop"])
+
     def test_gap_boundaries_and_coverage(self):
         cop = protocol.CopAccumulator()
         first = {"heat_pump_state": "dhw_priority", "electric_power": 1000,
@@ -170,7 +210,7 @@ class ProtocolTests(unittest.TestCase):
         hot = {"heat_pump_state": "dhw_priority", "electric_power": 1000,
                "thermal_power": 4000, "compressor_frequency": 40}
         for change in ({"heat_pump_state": "heating_priority"}, {"compressor_frequency": 0},
-                       {"thermal_power": None}, {"compressor_frequency": None}):
+                       {"compressor_frequency": None}):
             cop = protocol.CopAccumulator()
             cop.observe(hot, 0, 10)
             self.assertFalse(cop.observe(hot | change, 30, 10))
@@ -353,7 +393,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(cop.values(), {"estimated_cop_dhw": 4.0,
                                         "estimated_cop_heating": 2.0, "estimated_cop": 3.0})
         self.assertFalse(cop.add(dhw | {"heat_pump_state": "off"}))
-        self.assertFalse(cop.add(dhw | {"electric_power": None}))
+        self.assertTrue(cop.add(dhw | {"electric_power": None}))
         self.assertEqual(cop.values()["estimated_cop"], 3.0)
         self.assertEqual(protocol.CopAccumulator(cop.totals).values(), cop.values())
 

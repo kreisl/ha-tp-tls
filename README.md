@@ -2,7 +2,7 @@
 
 **This is an unofficial Home Assistant integration. It is not affiliated with or endorsed by Triple Solar.**
 
-It provides read-only monitoring for the Triple Solar PVT heat pump 5 over local Modbus TLS. Only the first module is supported.
+It provides read-only monitoring for the Triple Solar PVT heat pump 5 over local Modbus TLS. Thermal power and compressor readings cover module 1. Electrical power covers the entire system. COP is intended for single-module installations.
 
 ## Install and pair
 
@@ -22,7 +22,9 @@ Pair only on a trusted LAN. Initial pairing trusts the device’s self-signed ce
 
 Home Assistant reads operating state, outdoor temperature (when available), hot water tank and heating supply temperatures, compressor frequency and power every 10 seconds. Energy estimates persist across restarts. A failed poll retries once after 2 seconds. If both attempts fail, sensors become unavailable until the next successful poll. The last successful reading supplies power for intervals up to 20 seconds.
 
-**Compressor starts today** counts one cycle when compressor frequency goes from 0 Hz to above 0 Hz in any mode. The first valid reading establishes a baseline. The count resets on the first poll after local midnight and a continuous run across midnight adds no start. The count and last running state persist across restarts. Missing readings are ignored. Starts between polls can be missed, and a start first seen after a gap is credited to the day it was observed.
+**Total electric power** uses only register `0x001A` (firmware 2026.11.12.0 or later). If unsupported, electrical power, electrical energy and COP sensors are unavailable. Existing energy counters continue from their stored values, including historical module readings. COP averages start fresh when upgrading from module power.
+
+**Compressor starts** reads the module 1 hardware counter (`0x0683`). **Compressor starts today** adds changes since the first valid reading and resets at local midnight. Changes across gaps or restarts count on the day observed. A decrease from the highest 256 counter values to the lowest 256 is treated as a 16-bit rollover. Other decreases establish a new baseline. Both sensors are unavailable when the register is missing.
 
 For longer intervals up to 60 seconds, the integration averages the two endpoint powers when the operating state and compressor running status match and the required readings are valid. Changes between samples can go undetected. Longer or incompatible intervals are skipped. Restarting starts a fresh interval. In the integration options, choose a maximum gap from 20 to 120 seconds. Select 20 to disable interpolation.
 
@@ -30,11 +32,11 @@ Diagnostics reset on integration reload or restart. Missed readings counts polls
 
 For the Energy dashboard, use **Electricity consumed (all modes)**. It includes standby and cooling. Adding mode-specific electricity totals would double-count usage.
 
-Average COP is delivered heat divided by electricity for hot water, heating or both. It requires a valid interval with the compressor running and both power readings positive.
+Average COP is delivered heat divided by electricity for hot water, heating or both. During heating or hot water priority and non-priority states, each energy meter integrates its own available readings independently. Average COP uses only intervals with both powers available, including electricity consumed during startup and zero heat output. Negative thermal power contributes zero delivered heat. Standby, cooling and handover states are excluded from mode totals.
 
 Instantaneous COP divides current thermal power by electrical power. It is unavailable when the mode is inactive or the readings are invalid. Daily, weekly, monthly and yearly COP divide delivered heat by electricity since the start of the current calendar period in Home Assistant's time zone. Weeks start on Monday. Each period has separate hot water, heating and combined sensors.
 
-Period totals survive restarts and start collecting on installation or upgrade. They remain unavailable until the first valid interval in each period. Existing cumulative averages are preserved.
+Period totals survive restarts and start collecting on installation or upgrade. They remain unavailable until the first valid interval in each period. Cumulative averages persist across restarts.
 
 See Triple Solar’s [register map](https://kennisbank.triplesolar.eu/modbus/modbus-api) and [pairing guide](https://kennisbank.triplesolar.eu/modbus/modbus-tls-bootstrapping-pairing).
 

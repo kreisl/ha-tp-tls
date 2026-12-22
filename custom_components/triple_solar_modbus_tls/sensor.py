@@ -25,6 +25,10 @@ from .protocol import COP_PERIODS
 
 SENSORS = (
     SensorEntityDescription(
+        key="compressor_starts", translation_key="compressor_starts",
+        icon="mdi:counter", state_class=SensorStateClass.TOTAL_INCREASING,
+    ),
+    SensorEntityDescription(
         key="daily_cycles", translation_key="daily_cycles",
         icon="mdi:counter", state_class=SensorStateClass.TOTAL_INCREASING,
     ),
@@ -136,5 +140,5 @@ class TSSensor(CoordinatorEntity[TSCoordinator], SensorEntity):
 
     @property
     # Home Assistant caches the base property; coordinator readings must stay dynamic.
-    def native_value(self) -> int | float | str | None:  # ty: ignore[invalid-property-type-override]
+    def native_value(self) -> int | float | str | None:
         return self.coordinator.data.get(self.entity_description.key)

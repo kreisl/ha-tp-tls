@@ -73,15 +73,21 @@ class TSCoordinator(DataUpdateCoordinator[dict[str, int | float | str | None]]):
             self.entry.options.get(CONF_MAX_GAP, DEFAULT_MAX_GAP),
             local_now=local_now,
         )
-        if self.cop.observe_cycles(values.get("compressor_frequency"), local_now):
+        if self.cop.observe_cycles(values.get("compressor_starts"), local_now):
             changed = True
-        values["daily_cycles"] = int(self.cop.totals["daily_cycles"]["count"])
+        values["daily_cycles"] = (
+            int(self.cop.totals["daily_cycles"]["count"]) if values["compressor_starts"] is not None else None
+        )
         if changed and not self.save_pending:
             self.save_pending = True
             self.cop_store.async_delay_save(self._saved_totals, 60)
         values.update(self.cop.energy())
         values.update(self.cop.values())
         values.update(self.cop.diagnostics())
+        if values["electric_power"] is None:
+            for key in values:
+                if key.startswith("electric_energy") or "_cop" in key:
+                    values[key] = None
         return values
 
 

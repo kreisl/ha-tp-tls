@@ -9,6 +9,6 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/kreisl/ha-ts-tls/issues",
   "requirements": [],
-  "version": "0.3.2",
+  "version": "0.3.3",
   "zeroconf": ["_mbap-s._tcp.local."]
 }

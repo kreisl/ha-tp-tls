@@ -1,7 +1,7 @@
 """Small, read-only Modbus TLS client for the PVT heat pump 5.
 
 The integration only needs function 0x04, so it carries no external Modbus
-dependency. Each poll uses one CA-verified TLS connection and six reads.
+dependency. Each poll uses one CA-verified TLS connection and individual register reads.
 """
 
 import asyncio
@@ -41,6 +41,9 @@ class Service:
     address: str
     port: int
 
+    def is_pump(self) -> bool:
+        return bool(self.port) and self.hostname.lower().startswith("hpcb-")
+
 
 def advertised_pump(
     service_type: str, hostname: str, addresses: list[ipaddress.IPv4Address | ipaddress.IPv6Address],
@@ -48,11 +51,12 @@ def advertised_pump(
 ) -> Service | None:
     """Filter generic Modbus TLS announcements before offering setup."""
     hostname = hostname.rstrip(".")
-    if service_type != MODBUS_SERVICE or not hostname.lower().startswith("hpcb-") or not port:
+    if service_type != MODBUS_SERVICE or not port:
         return None
     for address in addresses:
         if isinstance(address, ipaddress.IPv4Address):
-            return Service(hostname, str(address), port)
+            service = Service(hostname, str(address), port)
+            return service if service.is_pump() else None
     return None
 
 
@@ -206,7 +210,8 @@ REGISTERS = {
     "heating_supply_temperature": (0x0045, 0.1, True),
     "outdoor_temperature": (0x0121, 0.1, True),
     "compressor_frequency": (0x0422, 0.1, False),
-    "electric_power": (0x0680, 1, False),
+    "compressor_starts": (0x0683, 1, False),
+    "electric_power": (0x001A, 1, False),
     "thermal_power": (0x0681, 1, True),
 }
 
@@ -261,7 +266,7 @@ def estimate_cop(values: dict[str, int | float | str | None], mode: str) -> floa
         or not isinstance(frequency, (int, float))
     ):
         return None
-    if thermal <= 0 or electric <= 0 or frequency <= 0:
+    if thermal < 0 or electric <= 0 or frequency <= 0:
         return None
     return round(thermal / electric, 2)
 
@@ -278,6 +283,10 @@ class CopAccumulator:
             "heating": {"thermal": 0.0, "electric": 0.0},
         }
 
+        # Keep energy meter continuity, but never mix module and system COP.
+        for mode in ("dhw", "heating"):
+            self.totals.setdefault("system_" + mode, {"thermal": 0.0, "electric": 0.0})
+
         self.previous: tuple[float, dict[str, int | float | str | None]] | None = None
 
         self.period_seconds: dict[str, float] = {}
@@ -286,22 +295,24 @@ class CopAccumulator:
         self.estimated = 0.0
         self.missed = 0
 
-    def observe_cycles(self, frequency: float | str | None, local_now: datetime) -> bool:
-        """Count observed compressor starts independently of power and COP validity."""
-        day = local_now.date().toordinal()
+    def observe_cycles(self, counter: float | str | None, local_now: datetime) -> bool:
+        """Credit hardware counter changes to the day they are observed."""
+        if not isinstance(counter, int):
+            return False
         cycles = self.totals.setdefault("daily_cycles", {})
+        day = local_now.date().toordinal()
+        previous = cycles.get("counter")
         changed = cycles.get("day") != day
         if changed:
-            # Keep the last running state across midnight.
             cycles.update(day=day, count=0)
-        if isinstance(frequency, (int, float)) and frequency >= 0:
-            running = int(frequency > 0)
-            if cycles.get("running") == 0 and running:
-                cycles["count"] += 1
-            if cycles.get("running") != running:
-                cycles["running"] = running
-                changed = True
-        return changed
+        if previous is not None:
+            delta = counter - previous
+            # Only infer a 16-bit wrap close to the boundary. Rebase other resets.
+            if previous >= 0xFF00 and counter < 0x100:
+                delta += 0x10000
+            cycles["count"] += max(0, delta)
+        cycles["counter"] = counter
+        return changed or previous != counter
 
     def diagnostics(self) -> dict[str, float | None]:
         """Report session coverage between successful polls."""
@@ -324,7 +335,7 @@ class CopAccumulator:
             stamp = start.timestamp()
             self.period_seconds[period] = now.timestamp() - stamp
             for mode in ("dhw", "heating"):
-                key = f"{period}_{mode}"
+                key = f"system_{period}_{mode}"
                 if self.totals.get(key, {}).get("start") != stamp:
                     self.totals[key] = {"start": stamp, "thermal": 0.0, "electric": 0.0}
 
@@ -345,7 +356,7 @@ class CopAccumulator:
         if seconds <= 0:
             return False
         self.elapsed += seconds
-        if seconds > max_gap or not isinstance(sample.get("electric_power"), (int, float)):
+        if seconds > max_gap:
             return False
         if seconds > interval * 2:
             state = sample.get("heat_pump_state")
@@ -360,18 +371,16 @@ class CopAccumulator:
                 or (before > 0) != (after > 0)
             ):
                 return False
-            if before > 0 and state.startswith(("dhw_", "heating_")):
-                mode = state.split("_")[0]
-                if estimate_cop(sample, mode) is None or estimate_cop(values, mode) is None:
-                    return False
             for key in ("electric_power", "thermal_power"):
                 left, right = sample.get(key), values.get(key)
                 if isinstance(left, (int, float)) and isinstance(right, (int, float)):
                     sample[key] = (left + right) / 2
-                elif key == "electric_power":
-                    return False
-            self.estimated += seconds
-        self.covered += seconds
+                else:
+                    sample[key] = None
+            if isinstance(sample.get("electric_power"), (int, float)):
+                self.estimated += seconds
+        if isinstance(sample.get("electric_power"), (int, float)):
+            self.covered += seconds
         # Existing stored sums use one ten-second sample as their unit.
         changed = self.add(sample, seconds / 10)
         watts = sample.get("electric_power")
@@ -393,21 +402,27 @@ class CopAccumulator:
         return result
 
     def add(self, values: dict[str, int | float | str | None], weight: float = 1.0) -> bool:
-        """Include a valid sample in its active mode, returning whether it changed totals."""
+        """Meter each power independently and use paired samples for COP."""
+        state = values.get("heat_pump_state")
         for mode in ("dhw", "heating"):
-            if estimate_cop(values, mode) is not None:
-                thermal = values["thermal_power"]
-                electric = values["electric_power"]
-                assert isinstance(thermal, (int, float))
-                assert isinstance(electric, (int, float))
-                self.totals[mode]["thermal"] += thermal * weight
-                self.totals[mode]["electric"] += electric * weight
-                for period, seconds in self.period_seconds.items():
-                    bucket = self.totals[f"{period}_{mode}"]
-                    portion = min(weight, seconds / 10)
-                    bucket["thermal"] += thermal * portion
+            if state not in (f"{mode}_priority", f"{mode}_no_priority"):
+                continue
+            electric = values.get("electric_power")
+            thermal = values.get("thermal_power")
+            changed = False
+            for kind, watts in (("electric", electric), ("thermal", thermal)):
+                if isinstance(watts, (int, float)) and watts > 0:
+                    self.totals[mode][kind] += watts * weight
+                    changed = True
+            if isinstance(electric, (int, float)) and isinstance(thermal, (int, float)):
+                # Zero useful heat still costs electricity during startup.
+                for period in ("", *self.period_seconds):
+                    prefix = f"{period}_" if period else ""
+                    bucket = self.totals[f"system_{prefix}{mode}"]
+                    portion = min(weight, self.period_seconds[period] / 10) if period else weight
+                    bucket["thermal"] += max(0, thermal) * portion
                     bucket["electric"] += electric * portion
-                return True
+            return changed
         return False
 
     def values(self) -> dict[str, float | None]:
@@ -419,8 +434,8 @@ class CopAccumulator:
         for period in ("", *self.period_seconds):
             prefix = f"{period}_" if period else ""
             key = f"{prefix}cop" if period else "estimated_cop"
-            dhw = self.totals[prefix + "dhw"]
-            heating = self.totals[prefix + "heating"]
+            dhw = self.totals["system_" + prefix + "dhw"]
+            heating = self.totals["system_" + prefix + "heating"]
             result[key + "_dhw"] = ratio(dhw["thermal"], dhw["electric"])
             result[key + "_heating"] = ratio(heating["thermal"], heating["electric"])
             result[key] = ratio(dhw["thermal"] + heating["thermal"],
@@ -449,7 +464,8 @@ async def read_snapshot(host: str, hostname: str, port: int, context: ssl.SSLCon
                         raise
                     values[name] = None
                     continue
-                values[name] = None if name not in ("heat_pump_state", "outdoor_temperature") and raw == 0xFFFF else decode(name, raw)
+                # Single-register reads signal unsupported addresses by exception.
+                values[name] = decode(name, raw)
             return values
         finally:
             writer.close()

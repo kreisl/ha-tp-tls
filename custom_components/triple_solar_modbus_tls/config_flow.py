@@ -77,7 +77,9 @@ class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 services = await self.hass.async_add_executor_job(discover_all, zc)
             except OSError:
                 services = []
-            self._discovered = {service.hostname: service for service in services}
+            self._discovered = {
+                service.hostname: service for service in services if service.is_pump()
+            }
         if user_input is not None:
             manual_host = user_input.get(CONF_HOST)
             selected = user_input.get("discovered")
@@ -92,7 +94,9 @@ class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     except (OSError, ProtocolError):
                         errors["base"] = "cannot_connect"
                     else:
-                        return await self._async_select_service(service)
+                        if service.is_pump():
+                            return await self._async_select_service(service)
+                        errors["base"] = "cannot_connect"
             elif selected in self._discovered:
                 return await self._async_select_service(self._discovered[selected])
             else:
@@ -113,7 +117,9 @@ class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._hostname = service.hostname
         self._port = service.port
         await self.async_set_unique_id(service.hostname.lower())
-        self._abort_if_unique_id_configured()
+        self._abort_if_unique_id_configured(
+            updates={CONF_HOST: service.address, CONF_PORT: service.port}
+        )
         return await self.async_step_pair()
 
     async def async_step_pair(self, user_input: dict | None = None) -> ConfigFlowResult:
@@ -144,7 +150,16 @@ class TSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         credentials.client_key,
                     )
                     await read_snapshot(self._host, self._hostname, self._port, context)
-                except (OSError, ssl.SSLError, TimeoutError, asyncio.IncompleteReadError, ProtocolError):
+                except (OSError, ValueError, asyncio.IncompleteReadError, ProtocolError) as exc:
+                    if isinstance(exc, (ssl.SSLCertVerificationError, ValueError)) or (
+                        isinstance(exc, ssl.SSLError)
+                        and exc.reason in {
+                            "KEY_VALUES_MISMATCH", "PEM_LIB", "SSLV3_ALERT_BAD_CERTIFICATE",
+                            "SSLV3_ALERT_CERTIFICATE_EXPIRED", "SSLV3_ALERT_CERTIFICATE_REVOKED",
+                            "SSLV3_ALERT_CERTIFICATE_UNKNOWN", "TLSV1_ALERT_UNKNOWN_CA",
+                        }
+                    ):
+                        self._credentials = None
                     _LOGGER.exception(
                         "Secure status read from the heat pump at %s:%s failed",
                         self._host,
